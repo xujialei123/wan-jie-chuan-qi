@@ -1,0 +1,25 @@
+module.exports=async({a,z,db,hub,client,until,wait,assert})=>{
+ const x=await a.create('剑修','观星人'),y=await z.create('符修','山居客')
+ await a.tap('任务');await a.tap('领取奖励');await a.tap('关闭')
+ await a.shot('41-发光的信物')
+ await a.tap('触发·水中春信');await a.point('将信埋入桃根')
+ await a.shot('42-奇遇选择')
+ await a.tap('将信埋入桃根');await a.tap('作出选择');await until(()=>db.profile(x).counts.fates===1)
+ await a.tap('关闭')
+ await a.tap('任务');await a.tap('奇遇录');await a.shot('43-奇遇记录');await a.tap('关闭')
+ assert.equal(db.profile(x).bag.seal,2)
+ for(const [client,id] of [[a,x],[z,y]]){
+  const u=hub.online.get(id)
+  u.setProfile(db.mutate(id,'gates','前置',p=>Object.assign(p.counts,{world:1,fates:3})))
+  await client.tap('山海图');await client.tap('地图·玉霄城');await client.tap('前往玉霄城')
+  await client.tap('触发·天衡独刻');await client.point('留给黎明前的行人')
+ }
+ await z.tap('留给守夜的人');await z.tap('作出选择')
+ await until(()=>!!db.profile(y).counts.legend)
+ await a.shot('44-全服唯一归属')
+ assert.equal(db.profile(x).counts.legend,undefined)
+ assert.equal(db.all('SELECT * FROM fates WHERE scope=0').length,1)
+ await a.tap('关闭');await z.tap('关闭')
+ await z.shot('45-执晷人')
+ console.log('PASS scene clue, walking interaction, one-time choice, cross-client exclusive award')
+}

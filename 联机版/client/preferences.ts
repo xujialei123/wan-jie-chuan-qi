@@ -1,0 +1,86 @@
+import {s,send,person,open,stop,close,ask,tell,pref} from './state.ts'
+import {text,btn,icon,hit,box,bar,tile,overlay,pager,fade,gold,cream,pale,muted,red,jade,light,drawIcon,rule,words,gem,now} from './art.ts'
+import {tabs,lineV,money,stepper,section,scroll,detail,available,costLine,clock,statusLabel} from './common.ts'
+import {quality,colors} from '../shared/loot.ts'
+import type {Prefs} from '../shared/model.ts'
+import {version} from '../shared/protocol.ts'
+const modes=['manual','batch','auto'] as const
+const labels=['手动','一键拾取','自动拾取']
+export const how=['靠近物品，点图标或点拾取键取最近的一件。','点地面单独捡，点一键拾取收走附近的物品。','靠近后自动收取，也可以手动点选和一键拾取。']
+function pickup(p:Prefs){
+ text('拾取方式',94,252,25,gold,'left',true)
+ const i=modes.indexOf(p.pickup)
+ modes.forEach((v,j)=>btn(258+j*209,222,193,62,labels[j],()=>pref({pickup:v}),i===j?'on':'plain'))
+ text(how[i],257,320,21,pale,'left',false,860)
+ rule(110,362,1055)
+ text('自动收取',94,433,25,gold,'left',true)
+ quality.forEach((n,j)=>btn(258+j*163,403,147,59,n+'起',()=>pref({quality:j}),p.quality===j?'on':'plain'))
+ btn(943,403,215,59,p.materials?'材料  开':'材料  关',()=>pref({materials:!p.materials}),p.materials?'on':'plain')
+ text('只影响自动拾取，灵石始终自动收入。手选和一键没有品质限制。',258,499,20,pale,'left')
+ text('掉落标签',94,581,25,gold,'left',true)
+ btn(258,552,197,58,p.labels?'显示名称':'仅图标',()=>pref({labels:!p.labels}),p.labels?'on':'plain')
+ text('超重捡不到的物品留在地面，回城后请去驿站取回。',484,581,20,cream,'left',false,680)
+}
+function qualitySettings(p:Prefs){
+ const opts:[string,'hd'|'fx'|'music',string][]=[['高清画面','hd','高分辨率显示，设备发热时可关闭'],['完整特效','fx','关闭可减少粒子数量，保留危险预警与拾取反馈'],]
+ opts.forEach(([v,key,z],i)=>{
+  const y=243+i*98
+  text(v,115,y+27,24,gold,'left',true)
+  btn(335,y,184,57,p[key]?'已开启':'已关闭',()=>pref({[key]:!p[key]}),p[key]?'on':'plain')
+  text(z,578,y+28,21,pale,'left',false,582)
+ })
+ text('音效音量',115,573,24,gold,'left',true)
+ btn(335,543,78,59,'－',()=>pref({volume:Math.max(p.volume-10,0)}))
+ bar(450,564,458,15,p.volume/100,'#66c9ac')
+ hit(438,537,482,70,'音量',(_,x)=>pref({volume:Math.max(0,Math.min(100,Math.round((x-450)/45.8)*10))}))
+ btn(953,543,78,59,'＋',()=>pref({volume:Math.min(p.volume+10,100)}))
+ text(p.volume+'%',1113,573,22,jade)
+}
+const guidance=[
+ [65,'移动与背包','城镇点地面走动。左下拖动或按 WASD 移动，B 打开包裹。负重达到 85% 时移速下降。'],
+ [39,'普通攻击 · J','按住普攻持续攻击，点选敌人锁定。Tab 切换目标，K、L 施放招式，空格闪避。'],
+ [43,'打宝与补给','F 拾取，靠近遗匣按 E 开启，Q 使用回春丹。回城可在驿站补领个人掉落。'],
+ [66,'组队与救援','组队邀请好友，队员在秘境页准备。靠近倒地队友按 V 救援，原地坚持 1.5 秒。'],
+ [35,'阵地与闪避','红色预警需要躲避，可引穷奇撞柱。蛟龙掀起巨浪时进入青色潮眼。'],
+ [31,'暂停与退出','Esc 暂停单人秘境，组队全程实时。断线后 90 秒内重新进入可续战。']
+] as const
+function guide(){
+ guidance.forEach(([i,title,v],j)=>{
+  const x=99+j%2*554,y=255+Math.floor(j/2)*139
+  icon(i,x+33,y+19,30)
+  text(title,x+96,y+7,24,gold,'left',true)
+  words(v,x+96,y+46,401,19,pale,3)
+ })
+}
+function account(){
+ text('访客角色  ·  '+s.p!.name,112,265,30,gold,'left',true)
+ words('请保留当前浏览器的站点数据。若想更换设备，在原设备生成接入码，在新设备的建角页选择“使用接入码”。新设备需在同一局域网且尚未创建过角色。',116,326,1010,21,pale,3)
+ if(!s.frame){
+  btn(115,436,270,66,'生成接入码',()=>{
+   ask('授权另一台设备','接入码可以登录本账号下所有角色。\n仅在自己的设备输入，请勿转发或截图给别人。','生成',()=>send('code'))
+  },'on')
+  if(s.code&&now<s.codeEnd){
+   text(s.code,565,469,38,cream,'center',true)
+   text('一次有效，剩余 '+Math.ceil(s.codeEnd-now)+' 秒',896,469,20,jade)
+  }
+  btn(115,558,270,66,'切换角色',()=>ask('切换角色','退出当前队伍，回到角色列表。','切换角色',()=>send('logout')))
+  text('每个账号可拥有四名角色',421,590,20,pale,'left')
+ }else btn(116,478,286,75,'返回城镇',backHome,'danger')
+}
+export function backHome(){
+ const f=s.frame;if(!f)return
+ if(f.outcome)return send('home')
+ if(f.mode==='war'||f.mode==='duel')return ask('退出竞技','主动撤离按负场记录，无法再次加入本局。\n不会扣除装备或灵石。','确认撤离',()=>send('home'))
+ const line=f.mode==='trial'?'本次挑战不计通关。':f.mode==='field'?'离开野外，返回出发地。':'提前离场将计为退出战斗。'
+ ask('返回城镇',line+'\n留在地上的个人掉落由驿站代收。','返回城镇',()=>send('home'))
+}
+export function settings(){
+ overlay('游 戏 设 置',close,'局域网  ·  '+(s.delay||'< 1')+' ms     '+(s.frame&&!s.paused?'战斗仍在继续':'版本 '+version))
+ if(s.frame)btn(906,55,180,57,'返回城镇',backHome,'danger')
+ tabs(['物品拾取','画面与声音','操作指南','我的角色'],92,149,1091)
+ const p=s.p!.prefs
+ if(!s.tab)pickup(p)
+ if(s.tab===1)qualitySettings(p)
+ if(s.tab===2)guide()
+ if(s.tab===3)account()
+}

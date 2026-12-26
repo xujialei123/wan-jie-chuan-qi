@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>万界传奇 · 云津共游</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#061824">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;background:#050e16;color:#f8eaca;margin:0;overflow:hidden;font-family:"Microsoft YaHei",sans-serif;overscroll-behavior:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#entry{position:fixed;top:0;left:0;right:0;bottom:0;z-index:5;align-items:center;justify-content:center;padding-bottom:12vh;background:#021019b0}
+#entry:not([hidden]){display:flex}
+form{width:min(88vw,440px);padding:18px 22px;background:#0a2330;border:1px solid #d5b97a;box-shadow:0 12px 50px #010817ad;text-align:center}
+label{display:block;font: bold 22px KaiTi,serif;color:#f6d69a;margin:0 auto 13px}
+input{display:block;width:100%;font-size:18px;padding:12px;border:1px solid #977946;border-radius:4px;background:#06151f;color:#fff4db;outline-color:#89d4c0}
+button{color:#fff3dc;margin:14px 5px 0;padding:10px 24px;min-width:36%;font:17px sans-serif;background:#143843;border:1px solid #b69a66}
+button[type=submit]{background:#98472d}
+</style>
+</head>
+<body><canvas aria-label="万界传奇联机版"></canvas>
+<div id="entry" hidden><form><label for="field"></label><input id="field" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button">取消</button><button type="submit">确定</button></form></div>
+<script src="/play.js"></script></body></html>

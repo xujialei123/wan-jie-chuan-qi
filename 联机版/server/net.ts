@@ -1,0 +1,115 @@
+import {createServer,type IncomingMessage} from 'node:http'
+import {readFileSync,existsSync} from 'node:fs'
+import {join} from 'node:path'
+import {WebSocketServer, WebSocket} from 'ws'
+import type {Hub} from './hub.ts'
+import {RuleError} from '../shared/model.ts'
+import {version} from '../shared/protocol.ts'
+import {isIPv4} from 'node:net'
+function identity(req:IncomingMessage){
+ return req.headers.cookie?.match(/(?:^|;\s*)wj_device=([0-9a-zA-Z_-]{43})(?:;|$)/)?.[1]||''
+}
+export function localIp(host:string){
+ return isIPv4(host)&&/^(127\.0\.0\.1$|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+}
+// Only bind one local adapter. The game has no public file browser or remote administration endpoint.
+export function network(hub:Hub,host:string,port:number,web:string,mask="255.255.255.0"){
+ if(!localIp(host))throw Error("请选择本机局域网 IPv4 或 127.0.0.1")
+ let authority=host+':'+port
+ const approved=(req:IncomingMessage)=>{
+  const ip=req.socket.remoteAddress||''
+  if(req.headers.host!==authority||!isIPv4(ip))return false
+  if(host==='127.0.0.1')return ip===host
+  const src=ip.split('.'),target=host.split('.')
+  return mask.split('.').every((s,i)=>(Number(src[i])&Number(s))===(Number(target[i])&Number(s)))
+ }
+ const cached=new Map<string,Buffer>()
+ // Freeze the HTML and browser bundle for a given running server. Local rebuilds must not mix two protocol versions.
+ for(const a of ['index.html','play.js'])if(existsSync(join(web,a)))cached.set(a,readFileSync(join(web,a)))
+ const mime:Record<string,string>={html:'text/html; charset=utf-8',js:'application/javascript; charset=utf-8',wav:'audio/wav',webp:'image/webp',jpg:'image/jpeg',png:'image/png',woff2:'font/woff2'}
+ const app=createServer((req,res)=>{
+  res.setHeader("X-Content-Type-Options","nosniff")
+  res.setHeader("X-Frame-Options","DENY")
+  res.setHeader("Referrer-Policy","no-referrer")
+  res.setHeader("Content-Security-Policy","default-src 'self'; connect-src 'self' ws://"+authority+"; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+  if(!approved(req)){res.writeHead(403);res.end();return}
+  if(!['GET','HEAD'].includes(req.method||'')){res.writeHead(405);res.end();return}
+  const path=(req.url||'/').split('?')[0]
+  if(path==='/health'){
+   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+   res.end(JSON.stringify({version,online:[...hub.online.values()].filter(x=>x.link).length,active:hub.occupied}));return
+  }
+  const main=path==='/'||path==='/index.html'
+  if(!main&&path!=='/play.js'&&!/^\/(art|audio)\/[a-zA-Z0-9_-]+\.(wav|webp|woff2|png|jpg)$/.test(path)){
+   res.writeHead(404);res.end();return
+  }
+  const filename=main?'index.html':path.slice(1)
+  try{
+   if(main&&req.method==='GET'){
+    const {key}=hub.db.login(identity(req))
+    res.setHeader("Set-Cookie",'wj_device='+key+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
+   }
+   const data=cached.get(filename)||readFileSync(join(web,filename))
+   if(!main&&path!=='/play.js')cached.set(filename,data)
+   const headers:Record<string,string|number>={'Content-Type':mime[filename.split('.').pop()!],
+    'Cache-Control':main||path==='/play.js'?'no-store':'private, max-age=3600','Content-Length':data.length}
+   if(req.headers.range&&filename.endsWith('.wav')){
+    const parts=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range)
+    if(parts){
+     const a=Number(parts[1]),b=Math.min(data.length-1,Number(parts[2]||data.length-1))
+     if(a>b){res.writeHead(416);res.end();return}
+     res.writeHead(206,{...headers,'Content-Range':'bytes '+a+'-'+b+'/'+data.length,'Accept-Ranges':'bytes','Content-Length':b-a+1})
+     res.end(data.subarray(a,b+1));return
+    }
+   }
+   res.writeHead(200,headers);res.end(req.method==='HEAD'?undefined:data)
+  }catch(e){if(main)console.error('读取入口失败',e);res.writeHead(404);res.end()}
+ })
+ const wss=new WebSocketServer({noServer:true,maxPayload:8192,perMessageDeflate:false})
+ app.on('upgrade',(req,socket,head)=>{
+  const origin=req.headers.origin
+  if(!approved(req)||req.url!=='/game'||origin!=='http://'+authority||wss.clients.size>=64){socket.destroy();return}
+  const key=identity(req),aid=hub.db.device(key)
+  if(!aid){socket.destroy();return}
+  wss.handleUpgrade(req,socket,head,ws=>{
+   const l=hub.open(aid,key,data=>{
+    if(ws.readyState!==WebSocket.OPEN)return
+    if(ws.bufferedAmount>1024*1024){ws.close(1013,'slow');return}
+    if(ws.bufferedAmount>131072&&(data.t==='frame'||data.t==='town'))return
+    ws.send(JSON.stringify(data))
+   })
+   let pong=Date.now(),bad=0
+   const ping=setInterval(()=>{
+    if(Date.now()-pong>32000)ws.terminate()
+    else if(ws.readyState===WebSocket.OPEN)ws.ping()
+   },10000)
+   ws.on('pong',()=>pong=Date.now())
+   ws.on('message',(buf,binary)=>{
+    if(binary){ws.close(1003);return}
+    try{hub.dispatch(l,JSON.parse(buf.toString()))}
+    catch(e){
+     if(e instanceof RuleError){l.toast(e.message,true)}
+     else if(e instanceof SyntaxError){if(++bad>4)ws.close(1008)}
+     else{console.error('指令错误',e);l.toast('操作未完成，请重试',true)}
+    }
+   })
+   ws.on('error',()=>ws.terminate())
+   ws.on('close',()=>{clearInterval(ping);hub.close(l)})
+  })
+ })
+ let logic:NodeJS.Timeout,frames:NodeJS.Timeout,town:NodeJS.Timeout
+ const start=()=>new Promise<string>((resolve,reject)=>{
+  app.once('error',reject);app.listen(port,host,()=>{
+   const address=app.address()
+   if(address&&typeof address!=='string')authority=host+':'+address.port
+   logic=setInterval(()=>hub.pump(),1000/60);frames=setInterval(()=>hub.frames(),50);town=setInterval(()=>hub.town(),85)
+   resolve('http://'+authority)
+  })
+ })
+ const close=()=>new Promise<void>(resolve=>{
+  clearInterval(logic);clearInterval(frames);clearInterval(town)
+  for(const w of wss.clients)w.terminate()
+  wss.close(()=>{app.close(()=>resolve());app.closeAllConnections()})
+ })
+ return {start,close}
+}

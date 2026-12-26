@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict'
+import {normalizeName as name,describe as d,gkey,add,pack,fit,safe,stacks,statBlock,grant,level,expAt,type Profile} from '../shared/model.ts'
+assert.equal(name(' 归羽客 '),'归羽客')
+for(const n of ['a','1234','A B','张\u200b三','Admin','ＡＤｍｉｎ','<img>'])assert.throws(()=>name(n))
+const p={bag:{},bank:{},mail:{},rank:0,stretch:0,equipped:Array(10).fill(null),job:0,xp:0} as Profile
+for(let i=1;i<=60;i++)assert.equal(level(expAt(i)),i)
+for(let i=0;i<20;i++)assert.equal(d(gkey(i)).gear?.id,i)
+for(const k of ['constructor','__proto__','g.42.2.-1.0','g.1.1.-1.-2','g.1.1.-1.1.0'])assert.throws(()=>d(k))
+add(p.bag,'herb',100);assert.deepEqual(stacks(p.bag).map(x=>x.n),[99,1])
+const robe=gkey(4,1)
+add(p.bag,robe,5)
+assert.equal(pack(p).load,410);assert.ok(pack(p).slow)
+assert.equal(fit(p,'herb'),10)
+assert.throws(()=>grant(p,'herb',11,false));assert.equal(pack(p).load,410)
+assert.equal(grant(p,'herb',25,true),15);assert.equal(p.mail.herb,15);assert.equal(pack(p).load,420)
+add(p.bag,robe,-1);p.equipped[2]=robe;assert.equal(pack(p).load,420);safe(p)
+assert.equal(statBlock(p).def,36)
+add(p.bag,'herb',1);assert.throws(()=>safe(p))
+const other={};for(const k of [gkey(5,2,0),gkey(5,2,1),gkey(5,2,1,1)])add(other,k,11)
+assert.equal(stacks(other).length,6)
+console.log("PASS model: names, 60 progression levels, 20 gear IDs, slots, stacks, boundaries")

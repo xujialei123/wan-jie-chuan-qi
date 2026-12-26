@@ -1,0 +1,17 @@
+{
+  "name": "wanjie-trial",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --experimental-transform-types tests/spec.ts",
+    "check": "tsc --noEmit",
+    "screen": "node tests/shots.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2"
+  }
+}

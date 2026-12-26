@@ -1,0 +1,5 @@
+import {provinces} from '../shared/world.ts'
+import type {BattleFrame} from '../shared/protocol.ts'
+import {areas,difficulty} from '../shared/model.ts'
+export const areaLabel=(f:BattleFrame)=>f.mode==='trial'?areas[f.zone].name+' · '+difficulty[f.hard]:f.mode==='duel'?'切磋':f.mode==='war'?'宗门战':provinces[f.zone].name
+export const shortTime=(n:number)=>Math.round(n*10)/10

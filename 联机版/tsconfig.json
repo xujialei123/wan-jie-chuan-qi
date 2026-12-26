@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","module":"esnext","moduleResolution":"bundler","allowImportingTsExtensions":true,"strict":true,"noEmit":true,"skipLibCheck":true,"types":["node","ws"],"lib":["ES2022","DOM","DOM.Iterable"]},"include":["shared","server","client","tests"]}
