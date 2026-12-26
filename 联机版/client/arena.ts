@@ -46,7 +46,7 @@ export function arenaStatus(f:BattleFrame,p:Entity){
  }
 }
 function table(rows:Sheet[],x:number,y:number,w:number){
- const heads=['道友','职业','伤害','治疗','抵消','击倒','阵亡'],pos=[.144,.35,.485,.613,.737,.847,.947]
+ const heads=['道友','职业','伤害','治疗','替挡','抵消','击倒','阵亡'],pos=[.134,.315,.448,.558,.664,.765,.858,.951]
  heads.forEach((v,i)=>text(v,x+w*pos[i],y,19,gold))
  const n=8
  const base=Math.min(Math.max(0,Math.floor((rows.length-1)/n)),s.opt)
@@ -54,7 +54,7 @@ function table(rows:Sheet[],x:number,y:number,w:number){
   const cy=y+42+i*39,color=banners[a.camp-1]
   box(x,cy-17,w,35,a.camp===1?'#522b2497':'#12455e97',a.id===s.id?jade:color+'26',4)
   gem(x+16,cy,6,color)
-  ;[a.name,jobs[a.job].name,a.damage,a.healed,a.absorbed,a.slain,a.downs].forEach((v,j)=>text(v,x+w*pos[j],cy,18,j===0?color:a.id===s.id?jade:cream,'center',!j,j===0?w*.225:w*.118))
+  ;[a.name,jobs[a.job].name,a.damage,a.healed,a.guarded??'—',a.absorbed,a.slain,a.downs].forEach((v,j)=>text(v,x+w*pos[j],cy,18,j===0?color:a.id===s.id?jade:cream,'center',!j,j===0?w*.216:w*.09))
  })
  if(rows.length>8)pager(s.frame?203:x+w/2-145,s.frame?602:y+343,268,base,Math.ceil(rows.length/8),v=>s.opt=v)
 }

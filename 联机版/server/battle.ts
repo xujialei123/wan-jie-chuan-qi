@@ -6,7 +6,7 @@ import {career,check,counted,describe,gkey,int,type Profile} from '../shared/mod
 import {resetDay} from '../shared/economy.ts'
 import {colors} from '../shared/loot.ts'
 import type {BattleFrame,Mode,Visual,NodePoint,Sheet} from '../shared/protocol.ts'
-import {DropBoard,loot} from './drops.ts'
+import {DropBoard,loot,chance} from './drops.ts'
 import {Player,Mob,Pet,pos,Unit} from './actors.ts'
 import {play} from './skills.ts'
 import {mind} from './intellect.ts'
@@ -17,6 +17,8 @@ const tide=[[[8,573,935],[9,968,571],[8,1097,1270],[10,1423,857]],[[10,925,915],
 type Field=Pt&{r:number,camp:number,color:string,time:number,next:number,owner:Player}
 type Outcome=BattleFrame['outcome']
 export class Battle{
+ // Combat rolls are isolated from economic drops. The training suite can replay a bout.
+ combatRandom=chance
  readonly id=randomUUID()
  readonly board:DropBoard
  readonly ground:ReturnType<typeof layout>
@@ -58,7 +60,7 @@ export class Battle{
   const p=new Player(this.store.profile(id),where||{x:335+(x%2)*87,y:908+Math.ceil(x/2)*(x%2?174:-174)},camp,this.versus)
   this.players.set(id,p);p.arrived=this.elapsed
   this.privateFx.set(id,[])
-  if(p.job===3&&(this.partySize===1||this.wild)){
+  if(p.job===3&&(this.partySize===1||this.wild||this.mode==='duel')){
    const b={x:p.x,y:p.y,r:18};this.ground.move(b,unit(-.7,1),154)
    p.companion=new Pet(this.nextId(),p,-2,b)
   }
@@ -201,7 +203,7 @@ export class Battle{
   for(const f of this.fields){
    if((f.next-=dt)<=0&&f.owner.hp){
     f.next=.5;this.fx('ring',f,f.color,f.r,.36)
-    for(const e of this.opponents(f.owner))if(dist(f,e)<=f.r+e.r)strike(this,f.owner,e,.54)
+    for(const e of this.opponents(f.owner))if(dist(f,e)<=f.r+e.r)strike(this,f.owner,e,.54,undefined,false,1)
    }
    f.time-=dt
   }

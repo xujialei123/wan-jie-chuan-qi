@@ -4228,11 +4228,11 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.11.0";
+var version = "0.12.0";
 
 // shared/wire.ts
 var actors = ["name", "job", "i", "camp", "x", "y", "face", "moving", "hp", "max", "r", "shield", "flash", "stun", "pose", "air", "cast", "dash", "immune", "wind", "charge", "breakTime", "skill", "revive", "ward", "owner", "offline", "slow", "guild", "mark", "crime", "open", "safe", "aura"];
-var sheets = ["name", "job", "camp", "damage", "healed", "absorbed", "rescues", "dodges", "slain", "downs"];
+var sheets = ["name", "job", "camp", "damage", "healed", "absorbed", "rescues", "dodges", "slain", "downs", "aided", "guarded"];
 function pack2(rows, keys, before) {
   if (!before.length) return rows;
   const known = new Map(before.map((row) => [row.id, row]));
@@ -4983,7 +4983,7 @@ var jobs = [
     icons: [36, 37, 38],
     reach: 455,
     cd: [0.64, 4.5, 7],
-    info: ["冰封目标附近的敌人，阻断攻势", "短暂咏唱后，轰击大范围敌人"]
+    info: ["冰封敌群，击中妖兽时获得寒衣护盾", "短暂咏唱后，轰击大范围敌人"]
   },
   {
     name: "符修",
@@ -4994,7 +4994,7 @@ var jobs = [
     icons: [40, 41, 42],
     reach: 395,
     cd: [0.59, 5, 10],
-    info: ["布下镇邪符阵，持续灼伤阵内敌人", "召唤莲灵助战七秒，分担敌方火力"]
+    info: ["符阵持续灼敌，布阵时身在阵内获盾", "召唤莲灵助战七秒，分担敌方火力"]
   },
   {
     name: "灵医",
@@ -5006,7 +5006,7 @@ var jobs = [
     reach: 420,
     cd: [0.56, 7.5, 11],
     info: [
-      "治疗自己与身边护卫，危急时救场",
+      "治疗自己与附近同伴，单挑有护卫",
       "为附近友方施盾，同时震伤周围敌人"
     ]
   },
@@ -6042,6 +6042,7 @@ var Player = class extends Unit {
     this.update(p);
   }
   normalized;
+  controlGuard = 0;
   sets = [0, 0, 0, 0];
   rockAt = 0;
   birdAt = 0;
@@ -6082,7 +6083,7 @@ var Player = class extends Unit {
   idleSince = 0;
   arrived = 0;
   commandUntil = 0;
-  totals = { damage: 0, healed: 0, absorbed: 0, dodges: 0, rescues: 0, slain: 0, downs: 0 };
+  totals = { damage: 0, healed: 0, absorbed: 0, aided: 0, guarded: 0, dodges: 0, rescues: 0, slain: 0, downs: 0 };
   update(p) {
     this.profile = p;
     this.job = career(p);
@@ -6110,6 +6111,7 @@ var Player = class extends Unit {
   }
   tick(dt) {
     super.tick(dt);
+    this.controlGuard -= dt;
     this.grace -= dt;
     this.recover -= dt;
     this.cut -= dt;
@@ -6186,6 +6188,21 @@ var Mob = class extends Unit {
   }
 };
 
+// shared/balance.ts
+var pvpTuning = [
+  { arena: 0.85, open: 0.88 },
+  { arena: 1.16, open: 1.22 },
+  { arena: 0.98, open: 1.09 },
+  { arena: 1, open: 0.96 },
+  { arena: 0.73, open: 0.72 },
+  { arena: 0.92, open: 0.98 },
+  { arena: 1.1, open: 1.09 }
+];
+function pvpScale(job, normalized) {
+  const factor = pvpTuning[job];
+  return normalized ? 0.72 * factor.arena : 0.68 * factor.open;
+}
+
 // server/impact.ts
 function restore(w, healer, u, v) {
   if (!u.hp) return;
@@ -6193,6 +6210,7 @@ function restore(w, healer, u, v) {
   if (!n) return;
   u.hp += n;
   healer.totals.healed += n;
+  if (u instanceof Player && u !== healer && u.camp === healer.camp) healer.totals.aided += n;
   if (u.wounds > 0) {
     const boss = w.mobs.find((e) => e.id === u.woundedBy && e.hp && e.alerted);
     const credit = Math.min(n, u.wounds);
@@ -6247,7 +6265,11 @@ function lose(w, t, base3, source, knock = false, style = "", color = "#ffac94")
       if (taken && guard && guard.camp === t.camp) w.credit(guard, source, taken, true);
     } else if (source instanceof Player && t instanceof Mob && actual) w.credit(source, t, actual, false);
   }
-  if (t instanceof Player) t.totals.absorbed += taken;
+  if (t instanceof Player) {
+    t.totals.absorbed += taken;
+    const provider = taken ? w.players.get(t.shielder) : void 0;
+    if (provider && provider !== t && provider.camp === t.camp) provider.totals.guarded += taken;
+  }
   if (actual <= 0) {
     w.text(t, "格挡", "#acfffc");
     return 0;
@@ -6270,7 +6292,7 @@ function lose(w, t, base3, source, knock = false, style = "", color = "#ffac94")
     }
     if (t.grace <= 0) {
       t.grace = 0.75;
-      t.stun = knock ? 0.22 : 0.06;
+      t.stun = Math.max(t.stun, knock ? 0.22 : 0.06);
       if (knock) {
         w.ground.move(t, dir(source, t), 78);
         t.swing = void 0;
@@ -6286,16 +6308,19 @@ function monsterHurt(w, e, t, power, knock = false) {
   const v = power * w.harmScale * 100 / (100 + defense);
   lose(w, t, v, e, knock, "−");
 }
-function strike(w, p, t, m, pet, secondary = false) {
+function strike(w, p, t, m, pet, secondary = false, slot = p.skill) {
   if (!t.hp || !p.hp || !w.mayStrike(p, t, pet) || evade(w, t)) return;
   w.contact(p, t);
   const s = p.stats, mob = t instanceof Mob ? t : null;
-  const critical = !pet && !secondary && (chance() * 100 < s.crit || p.reflect >= 2);
+  const critical = !pet && !secondary && (w.combatRandom() * 100 < s.crit || p.reflect >= 2);
   if (critical) p.reflect = 0;
   if (p.tonic > 0) m *= 1.12;
   if (t.breakTime > 0) m *= 1.6;
   if (t.mark > 0) m *= 1.15;
-  if (!w.versus && !pet && !secondary) m *= 1 + 0.04 * p.profile.skills[p.skill];
+  if (!w.versus && !secondary) {
+    const mastery = pet?.i === -3 ? 2 : pet?.i === -4 ? pet.buff > 0 ? 1 : 2 : slot;
+    if (!pet || pet.i !== -2) m *= 1 + 0.04 * p.profile.skills[mastery];
+  }
   if (!secondary) {
     if (t.hp === t.max && p.aff.has(0)) m *= 1.25;
     if (t.stun > 0 && p.aff.has(1)) m *= 1.2;
@@ -6309,7 +6334,7 @@ function strike(w, p, t, m, pet, secondary = false) {
     mob.lastHit = w.elapsed;
     mob.threat(pet || p, raw);
   }
-  const scale = w.versus ? 0.72 : w.contested && !mob ? 0.68 : 1;
+  const scale = !mob && (w.versus || w.contested) ? pvpScale(p.job, w.versus) : 1;
   const done = lose(w, t, (raw + cut) * scale, p, false, (critical ? "暴 " : "") + (cut ? "斩 " : ""), critical ? "#ffd558" : pet ? "#abf7ea" : "#fff8df");
   p.totals.damage += done;
   if (!pet && !secondary && s.steal && p.hp) {
@@ -6336,12 +6361,12 @@ function strike(w, p, t, m, pet, secondary = false) {
       w.text(p, "赤羽", "#ffad72");
       strike(w, p, t, 0.7, void 0, true);
     }
-    if (p.aff.has(3) && p.spirit <= 0 && t.hp && chance() < 0.12) {
+    if (p.aff.has(3) && p.spirit <= 0 && t.hp && w.combatRandom() < 0.12) {
       p.spirit = 2;
       w.fx("blade", p, "#adfff2", 68, 0.35, t);
       strike(w, p, t, 0.5, void 0, true);
     }
-    if (p.aff.has(7) && p.lightning <= 0 && chance() < 0.1) {
+    if (p.aff.has(7) && p.lightning <= 0 && w.combatRandom() < 0.1) {
       const next = w.opponents(p).find((e) => e !== t && dist(e, t) < 280);
       if (next) {
         p.lightning = 3;
@@ -6358,9 +6383,9 @@ function stun(t, d) {
     t.stun = t.kind === "elite" ? d * 0.52 : d;
     t.cast = void 0;
     t.charge = 0;
-  } else if (t instanceof Player && t.immune <= 0 && t.grace <= 0) {
-    t.stun = Math.min(0.42, d);
-    t.grace = 1.6;
+  } else if (t instanceof Player && t.immune <= 0 && t.controlGuard <= 0 && t.hp) {
+    t.stun = Math.max(t.stun, Math.min(0.42, d));
+    t.controlGuard = t.grace = 1.6;
     t.swing = void 0;
   }
 }
@@ -6453,13 +6478,23 @@ function resolve(w, p, f) {
   } else if (j === 1) {
     const r = k === 1 ? 150 : 225;
     w.fx(k === 1 ? "frost" : "meteor", x, k === 1 ? c : "#ff9951", r, 0.62);
-    for (const e of radial(r)) {
-      strike(w, p, e, k === 1 ? 1.6 : 3.85);
+    const struck = radial(r);
+    for (const e of struck) {
+      strike(w, p, e, k === 1 ? 1.72 : 4.15);
       if (k === 1 && e.immune <= 0) stun(e, 1.45);
     }
+    if (k === 1 && struck.some((e) => e instanceof Mob && !e.returning && e.immune <= 0)) {
+      giveShield(w, p, p, 29, 3.2);
+      w.text(p, "寒衣", "#a6ecff");
+    }
   } else if (j === 2) {
-    if (k === 1) w.fields.push({ ...x, r: 180, owner: p, camp: p.camp, color: "#ffd277", time: 4, next: 0 });
-    else {
+    if (k === 1) {
+      w.fields.push({ ...x, r: 180, owner: p, camp: p.camp, color: "#ffd277", time: 4, next: 0 });
+      if (dist(x, p) < 180) {
+        giveShield(w, p, p, 40, 4);
+        w.text(p, "符护", "#ffd277");
+      }
+    } else {
       p.companion = new Pet(w.nextId(), p, -3);
       w.fx("bloom", p, c, 130, 0.72, p, "spirit");
     }
@@ -6498,7 +6533,7 @@ function resolve(w, p, f) {
       w.fx("bloom", p.companion, c, 100, 0.55, p.companion, "pet");
     } else {
       w.fx("moon", x, c, 170, 0.55);
-      for (const e of radial(170)) {
+      for (const e of radial(170)) if (e.immune <= 0) {
         e.mark = 4;
         strike(w, p, e, 1.88);
       }
@@ -6748,6 +6783,8 @@ var Battle = class {
   mode;
   zone;
   hard;
+  // Combat rolls are isolated from economic drops. The training suite can replay a bout.
+  combatRandom = chance;
   id = (0, import_node_crypto3.randomUUID)();
   board;
   ground;
@@ -6812,7 +6849,7 @@ var Battle = class {
     this.players.set(id, p);
     p.arrived = this.elapsed;
     this.privateFx.set(id, []);
-    if (p.job === 3 && (this.partySize === 1 || this.wild)) {
+    if (p.job === 3 && (this.partySize === 1 || this.wild || this.mode === "duel")) {
       const b = { x: p.x, y: p.y, r: 18 };
       this.ground.move(b, unit(-0.7, 1), 154);
       p.companion = new Pet(this.nextId(), p, -2, b);
@@ -7012,7 +7049,7 @@ var Battle = class {
       if ((f.next -= tick) <= 0 && f.owner.hp) {
         f.next = 0.5;
         this.fx("ring", f, f.color, f.r, 0.36);
-        for (const e of this.opponents(f.owner)) if (dist(f, e) <= f.r + e.r) strike(this, f.owner, e, 0.54);
+        for (const e of this.opponents(f.owner)) if (dist(f, e) <= f.r + e.r) strike(this, f.owner, e, 0.54, void 0, false, 1);
       }
       f.time -= tick;
     }

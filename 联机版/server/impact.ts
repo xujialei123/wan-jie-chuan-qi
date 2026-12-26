@@ -3,13 +3,14 @@ import {Mob,Player,Unit,Pet} from './actors.ts'
 import {dist,dir,move} from '../shared/ground.ts'
 import {damage,extra} from '../shared/loot.ts'
 import {mobs} from '../shared/data.ts'
-import {chance} from './drops.ts'
+import {pvpScale} from '../shared/balance.ts'
 
 export function restore(w:Battle,healer:Player,u:Unit,v:number){
  if(!u.hp)return
  const n=Math.max(0,Math.min(u.max-u.hp,Math.round(v)))
  if(!n)return
  u.hp+=n;healer.totals.healed+=n
+ if(u instanceof Player&&u!==healer&&u.camp===healer.camp)healer.totals.aided+=n
  if(u.wounds>0){
   const boss=w.mobs.find(e=>e.id===u.woundedBy&&e.hp&&e.alerted)
   const credit=Math.min(n,u.wounds)
@@ -53,7 +54,11 @@ function lose(w:Battle,t:Unit,base:number,source:Unit,knock=false,style='',color
    if(taken&&guard&&guard.camp===t.camp)w.credit(guard,source,taken,true)
   }else if(source instanceof Player&&t instanceof Mob&&actual)w.credit(source,t,actual,false)
  }
- if(t instanceof Player)t.totals.absorbed+=taken
+ if(t instanceof Player){
+  t.totals.absorbed+=taken
+  const provider=taken?w.players.get(t.shielder):undefined
+  if(provider&&provider!==t&&provider.camp===t.camp)provider.totals.guarded+=taken
+ }
  if(actual<=0){w.text(t,'格挡','#acfffc');return 0}
  t.hp-=actual;t.flash=.115
  w.text(t,style+actual,color)
@@ -68,7 +73,7 @@ function lose(w:Battle,t:Unit,base:number,source:Unit,knock=false,style='',color
    giveShield(w,t,t,t.max*.15);t.heart=30;w.text(t,'护心','#a9fbff')
   }
   if(t.grace<=0){
-   t.grace=.75;t.stun=knock?.22:.06
+   t.grace=.75;t.stun=Math.max(t.stun,knock?.22:.06)
    if(knock){w.ground.move(t,dir(source,t),78);t.swing=undefined}
   }
  }
@@ -81,16 +86,19 @@ export function monsterHurt(w:Battle,e:Mob,t:Unit,power:number,knock=false){
  const v=power*w.harmScale*100/(100+defense)
  lose(w,t,v,e,knock,'−')
 }
-export function strike(w:Battle,p:Player,t:Unit,m:number,pet?:Pet,secondary=false){
+export function strike(w:Battle,p:Player,t:Unit,m:number,pet?:Pet,secondary=false,slot=p.skill){
  if(!t.hp||!p.hp||!w.mayStrike(p,t,pet)||evade(w,t))return
  w.contact(p,t)
  const s=p.stats,mob=t instanceof Mob?t:null
- const critical=!pet&&!secondary&&(chance()*100<s.crit||p.reflect>=2)
+ const critical=!pet&&!secondary&&(w.combatRandom()*100<s.crit||p.reflect>=2)
  if(critical)p.reflect=0
  if(p.tonic>0)m*=1.12
  if(t.breakTime>0)m*=1.6
  if(t.mark>0)m*=1.15
- if(!w.versus&&!pet&&!secondary)m*=1+.04*p.profile.skills[p.skill]
+ if(!w.versus&&!secondary){
+  const mastery=pet?.i===-3?2:pet?.i===-4?(pet.buff>0?1:2):slot
+  if(!pet||pet.i!==-2)m*=1+.04*p.profile.skills[mastery]
+ }
  if(!secondary){
   if(t.hp===t.max&&p.aff.has(0))m*=1.25
   if(t.stun>0&&p.aff.has(1))m*=1.2
@@ -102,7 +110,7 @@ export function strike(w:Battle,p:Player,t:Unit,m:number,pet?:Pet,secondary=fals
  if(mob){
   mob.contributed.add(p.id);mob.lastHit=w.elapsed;mob.threat(pet||p,raw)
  }
- const scale=w.versus ? .72 : w.contested&&!mob ? .68 : 1
+ const scale=!mob&&(w.versus||w.contested)?pvpScale(p.job,w.versus):1
  const done=lose(w,t,(raw+cut)*scale,p,false,(critical?'暴 ':'')+(cut?'斩 ':''),critical?'#ffd558':pet?'#abf7ea':'#fff8df')
  p.totals.damage+=done
  if(!pet&&!secondary&&s.steal&&p.hp){
@@ -124,10 +132,10 @@ export function strike(w:Battle,p:Player,t:Unit,m:number,pet?:Pet,secondary=fals
    w.fx('blade',p,'#ffad72',87,.45,t);w.text(p,'赤羽','#ffad72')
    strike(w,p,t,.7,undefined,true)
   }
-  if(p.aff.has(3)&&p.spirit<=0&&t.hp&&chance()<.12){
+  if(p.aff.has(3)&&p.spirit<=0&&t.hp&&w.combatRandom()<.12){
    p.spirit=2;w.fx('blade',p,'#adfff2',68,.35,t);strike(w,p,t,.5,undefined,true)
   }
-  if(p.aff.has(7)&&p.lightning<=0&&chance()<.10){
+  if(p.aff.has(7)&&p.lightning<=0&&w.combatRandom()<.10){
    const next=w.opponents(p).find(e=>e!==t&&dist(e,t)<280)
    if(next){p.lightning=3;w.fx('bolt',t,'#a8baff',50,.32,next);strike(w,p,next,.6,undefined,true)}
   }

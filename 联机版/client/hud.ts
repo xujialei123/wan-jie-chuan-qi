@@ -147,13 +147,13 @@ function result(f:BattleFrame){
  text(win?'凯 旋':f.outcome==='draw'?'平 局':'惜 败',640,111,40,win?gold:pale,'center',true)
  text(areaLabel(f)+'    ·    '+clock(f.elapsed)+(f.mode==='trial'?'    击败 '+f.kills+'  撞柱 '+f.crashes:''),640,161,20,cream)
  rule(180,192,920)
- const x=[254,507,666,810,926,1052]
- ;['道友','伤害','治疗','承伤抵消','救起','击败'].forEach((v,j)=>text(v,x[j],225,20,gold))
+ const x=[258,439,547,652,764,871,965,1055]
+ ;['道友','伤害','总治疗','治疗队友','替人挡伤','自身抵消','救起','击败'].forEach((v,j)=>text(v,x[j],225,20,gold))
  const rows=f.totals.slice(0,4)
  rows.forEach((a,i)=>{
   const y=269+i*43
   if(a.id===s.id)fade(156,y-20,968,40,['#4a978100','#4a978153','#4a978100'])
-  ;[a.name,a.damage,a.healed,a.absorbed,a.rescues,a.slain].forEach((v,j)=>text(v,x[j],y,21,a.id===s.id?jade:cream,'center',j===0,j?125:211))
+  ;[a.name,a.damage,a.healed,a.aided??'—',a.guarded??'—',a.absorbed,a.rescues,a.slain].forEach((v,j)=>text(v,x[j],y,21,a.id===s.id?jade:cream,'center',j===0,j?89:211))
  })
  const n=f.drops.length
  if(n){

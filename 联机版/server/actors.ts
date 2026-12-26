@@ -32,12 +32,13 @@ export class Unit{
  }
 }
 export class Player extends Unit{
+ controlGuard=0
  sets=[0,0,0,0];rockAt=0;birdAt=0;echoAt=0
  stats:Stats;profile:Profile;aff=new Set<number>();timer=0;grace=0;recover=0;cold=[0,0,0,0,0];move={x:0,y:0};force={x:0,y:0};held=false;
  lock=0;pending=-1;until=0;swing?:Swing;companion?:Pet;inputAt=0;cut=0;drain=0;stealTime=0;speed=0;rage=0;reflect=0;lightning=0;spirit=0;heart=0;
  saveTarget=0;saveTime=0;resurrected=false;offlineAt=0;tonic=0;past:(Pt&{hp:number})[]=[]
  nextMsg=0;pickAfter=0;idleSince=0;arrived=0;commandUntil=0
- totals:FighterInfo={damage:0,healed:0,absorbed:0,dodges:0,rescues:0,slain:0,downs:0}
+ totals:FighterInfo={damage:0,healed:0,absorbed:0,aided:0,guarded:0,dodges:0,rescues:0,slain:0,downs:0}
  constructor(p:Profile,where:Pt,camp:number,readonly normalized=false){
   super(p.id,p.name,-1,where.x,where.y,21,1,camp)
   this.profile=p;this.stats=statBlock(p);this.update(p)
@@ -57,6 +58,7 @@ export class Player extends Unit{
  get reach(){return jobs[this.job].reach}
  tick(dt:number){
   super.tick(dt)
+  this.controlGuard-=dt
   this.grace-=dt;this.recover-=dt;this.cut-=dt;this.speed-=dt;this.heart-=dt;this.spirit-=dt;this.lightning-=dt;this.tonic-=dt
   if((this.stealTime-=dt)<=0){this.stealTime=1;this.drain=0}
   for(let i=0;i<5;i++)this.cold[i]=Math.max(0,this.cold[i]-dt)

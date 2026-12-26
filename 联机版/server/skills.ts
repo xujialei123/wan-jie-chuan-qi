@@ -8,8 +8,8 @@ import {take} from '../shared/model.ts'
 function stun(t:Unit,d:number){
  if(t instanceof Mob&&!t.boss){
    t.stun=t.kind==='elite'?d*.52:d;t.cast=undefined;t.charge=0
- }else if(t instanceof Player&&t.immune<=0&&t.grace<=0){
-   t.stun=Math.min(.42,d);t.grace=1.6;t.swing=undefined
+ }else if(t instanceof Player&&t.immune<=0&&t.controlGuard<=0&&t.hp){
+   t.stun=Math.max(t.stun,Math.min(.42,d));t.controlGuard=t.grace=1.6;t.swing=undefined
  }
 }
 function begin(w:Battle,p:Player,k:number){
@@ -78,9 +78,16 @@ function resolve(w:Battle,p:Player,f:Swing){
  }else if(j===1){
   const r=k===1?150:225
   w.fx(k===1?'frost':'meteor',x,k===1?c:'#ff9951',r,.62)
-  for(const e of radial(r)){strike(w,p,e,k===1?1.6:3.85);if(k===1&&e.immune<=0)stun(e,1.45)}
+  const struck=radial(r)
+  for(const e of struck){strike(w,p,e,k===1?1.72:4.15);if(k===1&&e.immune<=0)stun(e,1.45)}
+  if(k===1&&struck.some(e=>e instanceof Mob&&!e.returning&&e.immune<=0)){
+   giveShield(w,p,p,29,3.2);w.text(p,'寒衣','#a6ecff')
+  }
  }else if(j===2){
-  if(k===1)w.fields.push({...x,r:180,owner:p,camp:p.camp,color:'#ffd277',time:4,next:0})
+  if(k===1){
+   w.fields.push({...x,r:180,owner:p,camp:p.camp,color:'#ffd277',time:4,next:0})
+   if(dist(x,p)<180){giveShield(w,p,p,40,4);w.text(p,'符护','#ffd277')}
+  }
   else{p.companion=new Pet(w.nextId(),p,-3);w.fx('bloom',p,c,130,.72,p,'spirit')}
  }else if(j===3){
   w.fx(k===1?'heal':'bloom',p,c,350,.71)
@@ -113,7 +120,7 @@ function resolve(w:Battle,p:Player,f:Swing){
    p.companion.buff=4;w.fx('bloom',p.companion,c,100,.55,p.companion,'pet')
   }else{
    w.fx('moon',x,c,170,.55)
-   for(const e of radial(170)){e.mark=4;strike(w,p,e,1.88)}
+   for(const e of radial(170))if(e.immune<=0){e.mark=4;strike(w,p,e,1.88)}
    if(p.companion?.hp&&t?.hp){
     const pet=p.companion
     move(pet,dir(pet,t),Math.min(425,Math.max(0,dist(pet,t)-55)),false)
