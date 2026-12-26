@@ -1,0 +1,35 @@
+[Unit]
+Description=Wanjie HTTPS and WebSocket entry
+After=network-online.target wanjie.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wanjie-edge
+Group=wanjie-edge
+Environment=XDG_DATA_HOME=/var/lib/wanjie-edge
+Environment=XDG_CONFIG_HOME=/var/lib/wanjie-edge/config
+EnvironmentFile=/etc/wanjie/edge.env
+ExecStart=/opt/wanjie/bin/caddy run --config /etc/wanjie/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=20
+StateDirectory=wanjie-edge
+StateDirectoryMode=0700
+UMask=0077
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+MemoryMax=240M
+
+[Install]
+WantedBy=multi-user.target

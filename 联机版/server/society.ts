@@ -10,14 +10,14 @@ export function guildList(s:Store){
 }
 export function clan(s:Store,id:number){
  const g=guild(s,id)
- return !g?[]:s.all<{id:number,name:string,job:number,merit:number}>("SELECT h.id,h.name,COALESCE(NULLIF(json_extract(h.counts,'$.form'),0),h.job) job,m.merit FROM members m JOIN heroes h ON h.id=m.hero WHERE m.guild=? ORDER BY m.merit DESC",g.id)
+ return !g?[]:s.all<{id:number,name:string,job:number,merit:number}>("SELECT h.id,h.name,"+s.job('h')+" job,m.merit FROM members m JOIN heroes h ON h.id=m.hero WHERE m.guild=? ORDER BY m.merit DESC",g.id)
 }
 export function establish(s:Store,id:number,input:unknown){
  const name=normalizeName(input),norm=name.toLowerCase()
  s.tx(()=>{
   check(!guild(s,id),'已加入宗门，请先退出')
   check(!s.get('SELECT 1 FROM guilds WHERE norm=?',norm),'宗门名称已被使用')
-  const now=Date.now(),gid=s.run('INSERT INTO guilds(name,norm,chief,created) VALUES(?,?,?,?)',name,norm,id,now).lastInsertRowid
+  const now=Date.now(),gid=s.get<{id:number}>('INSERT INTO guilds(name,norm,chief,created) VALUES(?,?,?,?) RETURNING id',name,norm,id,now)!.id
   s.run('INSERT INTO members(hero,guild,joined) VALUES(?,?,?)',id,gid,now)
  })
 }
@@ -58,9 +58,9 @@ export function contact(s:Store,id:number,other:number,action:'friend'|'block'|'
 }
 export function leaders(s:Store):Board{
  return {
-  top:s.all("SELECT name,COALESCE(NULLIF(json_extract(counts,'$.form'),0),job) job,xp,rank FROM heroes ORDER BY rank DESC,xp DESC,id LIMIT 40"),
+  top:s.all("SELECT name,"+s.job()+" job,xp,rank FROM heroes ORDER BY rank DESC,xp DESC,id LIMIT 40"),
   races:s.all("SELECT h.name,r.zone,r.party_size,r.difficulty,min(r.elapsed) elapsed FROM records r JOIN heroes h ON h.id=r.owner WHERE r.win=1 GROUP BY r.zone,r.difficulty,r.party_size,h.id ORDER BY difficulty DESC,zone,party_size,elapsed LIMIT 80"),
-  duels:s.all("SELECT name,json_extract(counts,'$.duels') wins FROM heroes WHERE json_extract(counts,'$.duels')>0 ORDER BY wins DESC LIMIT 50"),
+  duels:s.all("SELECT name,"+s.counter('duels')+" wins FROM heroes WHERE "+s.counter('duels')+">0 ORDER BY wins DESC LIMIT 50"),
   guilds:guildList(s).slice(0,40)
  }
 }

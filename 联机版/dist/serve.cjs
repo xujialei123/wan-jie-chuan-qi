@@ -2360,7 +2360,7 @@ var require_websocket = __commonJS({
     var tls = require("tls");
     var { randomBytes: randomBytes2, createHash: createHash2 } = require("crypto");
     var { Duplex, Readable } = require("stream");
-    var { URL } = require("url");
+    var { URL: URL2 } = require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
     var Receiver2 = require_receiver();
     var Sender2 = require_sender();
@@ -2878,17 +2878,17 @@ var require_websocket = __commonJS({
         );
       }
       let parsedUrl;
-      if (address instanceof URL) {
+      if (address instanceof URL2) {
         parsedUrl = address;
       } else {
         try {
-          parsedUrl = new URL(address);
+          parsedUrl = new URL2(address);
         } catch {
           throw new SyntaxError(`Invalid URL: ${address}`);
         }
       }
       if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
-        parsedUrl = new URL(parsedUrl);
+        parsedUrl = new URL2(parsedUrl);
         parsedUrl.protocol = parsedUrl.protocol === "http:" ? "ws:" : "wss:";
       }
       websocket._url = parsedUrl.href;
@@ -3040,7 +3040,7 @@ var require_websocket = __commonJS({
           req.abort();
           let addr;
           try {
-            addr = new URL(location, address);
+            addr = new URL2(location, address);
           } catch (e) {
             const err = new SyntaxError(`Invalid URL: ${location}`);
             emitErrorAndClose(websocket, err);
@@ -3853,13 +3853,13 @@ var require_websocket_server = __commonJS({
 
 // server/main.ts
 var import_node_os = require("node:os");
-var import_node_fs2 = require("node:fs");
-var import_node_path2 = require("node:path");
+var import_node_fs3 = require("node:fs");
+var import_node_path3 = require("node:path");
 
 // server/net.ts
 var import_node_http = require("node:http");
-var import_node_fs = require("node:fs");
-var import_node_path = require("node:path");
+var import_node_fs2 = require("node:fs");
+var import_node_path2 = require("node:path");
 
 // ../../../work/node_modules/ws/wrapper.mjs
 var import_stream = __toESM(require_stream(), 1);
@@ -4228,7 +4228,7 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.12.0";
+var version = "0.13.0";
 
 // shared/wire.ts
 var actors = ["name", "job", "i", "camp", "x", "y", "face", "moving", "hp", "max", "r", "shield", "flash", "stun", "pose", "air", "cast", "dash", "immune", "wind", "charge", "breakTime", "skill", "revive", "ward", "owner", "offline", "slow", "guild", "mark", "crime", "open", "safe", "aura"];
@@ -4273,173 +4273,11 @@ var Writer = class {
 };
 
 // server/net.ts
+var import_node_net2 = require("node:net");
+
+// server/access.ts
+var import_node_crypto2 = require("node:crypto");
 var import_node_net = require("node:net");
-function identity(req) {
-  return req.headers.cookie?.match(/(?:^|;\s*)wj_device=([0-9a-zA-Z_-]{43})(?:;|$)/)?.[1] || "";
-}
-function localIp(host2) {
-  return (0, import_node_net.isIPv4)(host2) && /^(127\.0\.0\.1$|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host2);
-}
-function network(hub2, host2, port2, web, mask = "255.255.255.0") {
-  if (!localIp(host2)) throw Error("请选择本机局域网 IPv4 或 127.0.0.1");
-  let authority = host2 + ":" + port2;
-  const approved = (req) => {
-    const ip = req.socket.remoteAddress || "";
-    if (req.headers.host !== authority || !(0, import_node_net.isIPv4)(ip)) return false;
-    if (host2 === "127.0.0.1") return ip === host2;
-    const src = ip.split("."), target = host2.split(".");
-    return mask.split(".").every((s, i) => (Number(src[i]) & Number(s)) === (Number(target[i]) & Number(s)));
-  };
-  const cached = /* @__PURE__ */ new Map();
-  for (const a of ["index.html", "play.js"]) if ((0, import_node_fs.existsSync)((0, import_node_path.join)(web, a))) cached.set(a, (0, import_node_fs.readFileSync)((0, import_node_path.join)(web, a)));
-  const mime = { html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8", wav: "audio/wav", mp3: "audio/mpeg", webp: "image/webp", jpg: "image/jpeg", png: "image/png", woff2: "font/woff2" };
-  const app = (0, import_node_http.createServer)((req, res) => {
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "DENY");
-    res.setHeader("Referrer-Policy", "no-referrer");
-    res.setHeader("Content-Security-Policy", "default-src 'self'; connect-src 'self' ws://" + authority + "; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-ancestors 'none'; base-uri 'none'");
-    if (!approved(req)) {
-      res.writeHead(403);
-      res.end();
-      return;
-    }
-    if (!["GET", "HEAD"].includes(req.method || "")) {
-      res.writeHead(405);
-      res.end();
-      return;
-    }
-    const path = (req.url || "/").split("?")[0];
-    if (path === "/health") {
-      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      res.end(JSON.stringify({ version, online: [...hub2.online.values()].filter((x) => x.link).length, active: hub2.occupied }));
-      return;
-    }
-    const main = path === "/" || path === "/index.html";
-    if (!main && path !== "/play.js" && !/^\/(art|audio)\/[a-zA-Z0-9_-]+\.(wav|mp3|webp|woff2|png|jpg)$/.test(path)) {
-      res.writeHead(404);
-      res.end();
-      return;
-    }
-    const filename = main ? "index.html" : path.slice(1);
-    try {
-      if (main && req.method === "GET") {
-        const { key } = hub2.db.login(identity(req));
-        res.setHeader("Set-Cookie", "wj_device=" + key + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000");
-      }
-      const data = cached.get(filename) || (0, import_node_fs.readFileSync)((0, import_node_path.join)(web, filename));
-      if (!main && path !== "/play.js") cached.set(filename, data);
-      const headers = {
-        "Content-Type": mime[filename.split(".").pop()],
-        "Cache-Control": main || path === "/play.js" ? "no-store" : "private, max-age=3600",
-        "Content-Length": data.length
-      };
-      if (req.headers.range && (filename.endsWith(".wav") || filename.endsWith(".mp3"))) {
-        const parts = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
-        if (parts) {
-          const a = Number(parts[1]), b = Math.min(data.length - 1, Number(parts[2] || data.length - 1));
-          if (a > b) {
-            res.writeHead(416);
-            res.end();
-            return;
-          }
-          res.writeHead(206, { ...headers, "Content-Range": "bytes " + a + "-" + b + "/" + data.length, "Accept-Ranges": "bytes", "Content-Length": b - a + 1 });
-          res.end(data.subarray(a, b + 1));
-          return;
-        }
-      }
-      res.writeHead(200, headers);
-      res.end(req.method === "HEAD" ? void 0 : data);
-    } catch (e) {
-      if (main) console.error("读取入口失败", e);
-      res.writeHead(404);
-      res.end();
-    }
-  });
-  const wss = new import_websocket_server.default({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
-  app.on("upgrade", (req, socket, head) => {
-    const origin = req.headers.origin;
-    if (!approved(req) || req.url !== "/game" || origin !== "http://" + authority || wss.clients.size >= 64) {
-      socket.destroy();
-      return;
-    }
-    const key = identity(req), aid = hub2.db.device(key);
-    if (!aid) {
-      socket.destroy();
-      return;
-    }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      const writer = new Writer();
-      const l = hub2.open(aid, key, (data) => {
-        if (ws.readyState !== import_websocket.default.OPEN) return;
-        if (ws.bufferedAmount > 1024 * 1024) {
-          ws.close(1013, "slow");
-          return;
-        }
-        if (ws.bufferedAmount > 131072 && (data.t === "frame" || data.t === "town")) return;
-        ws.send(writer.encode(data));
-      });
-      let pong = Date.now(), bad = 0;
-      const ping = setInterval(() => {
-        if (Date.now() - pong > 32e3) ws.terminate();
-        else if (ws.readyState === import_websocket.default.OPEN) ws.ping();
-      }, 1e4);
-      ws.on("pong", () => pong = Date.now());
-      ws.on("message", (buf, binary) => {
-        if (binary) {
-          ws.close(1003);
-          return;
-        }
-        try {
-          hub2.dispatch(l, JSON.parse(buf.toString()));
-        } catch (e) {
-          if (e instanceof RuleError) {
-            l.toast(e.message, true);
-          } else if (e instanceof SyntaxError) {
-            if (++bad > 4) ws.close(1008);
-          } else {
-            console.error("指令错误", e);
-            l.toast("操作未完成，请重试", true);
-          }
-        }
-      });
-      ws.on("error", () => ws.terminate());
-      ws.on("close", () => {
-        clearInterval(ping);
-        hub2.close(l);
-      });
-    });
-  });
-  let logic, town;
-  const start = () => new Promise((resolve4, reject) => {
-    app.once("error", reject);
-    app.listen(port2, host2, () => {
-      const address = app.address();
-      if (address && typeof address !== "string") authority = host2 + ":" + address.port;
-      let next = performance.now() + 50;
-      logic = setInterval(() => {
-        hub2.pump();
-        const now = performance.now();
-        if (now >= next) {
-          next += 50;
-          if (next <= now) next = now + 50;
-          hub2.frames();
-        }
-      }, 1e3 / 60);
-      town = setInterval(() => hub2.town(), 85);
-      resolve4("http://" + authority);
-    });
-  });
-  const close = () => new Promise((resolve4) => {
-    clearInterval(logic);
-    clearInterval(town);
-    for (const w of wss.clients) w.terminate();
-    wss.close(() => {
-      app.close(() => resolve4());
-      app.closeAllConnections();
-    });
-  });
-  return { start, close };
-}
 
 // server/store.ts
 var import_node_sqlite = require("node:sqlite");
@@ -4534,7 +4372,103 @@ CREATE TABLE myth_kills(
  honors TEXT NOT NULL, created INTEGER NOT NULL
 );
 CREATE INDEX myth_by_land ON myth_kills(zone,created DESC);
+`, `
+CREATE TABLE admissions(
+ device TEXT PRIMARY KEY REFERENCES devices(key) ON DELETE CASCADE,
+ source TEXT NOT NULL, created INTEGER NOT NULL
+);
+CREATE INDEX admission_cohort ON admissions(source);
 `];
+
+// server/postgres.ts
+var import_node_worker_threads = require("node:worker_threads");
+var import_node_path = require("node:path");
+var import_node_fs = require("node:fs");
+function localTarget(schema = "wanjie", worker) {
+  const { PGHOST: host2, PGDATABASE: database, PGUSER: user, PGPORT: port2, PGPASSWORD: password } = process.env;
+  if (!host2 || !(host2 === "127.0.0.1" || host2 === "/var/run/postgresql" || host2 === "/run/postgresql")) throw Error("PostgreSQL 只允许本机连接");
+  if (!database?.match(/^wanjie_[a-z0-9_]{2,44}$/) || !user?.match(/^(?:wanjie|wjtester)(?:_[a-z0-9_]{1,34})?$/)) throw Error("需要使用万界专用库和专用角色");
+  if (!/^wanjie$|^wjqa_[a-z0-9_]{1,30}$/.test(schema)) throw Error("不是有效的游戏架构名");
+  if (!Number.isInteger(+(port2 || 5432)) || +(port2 || 5432) < 1 || +(port2 || 5432) > 65535) throw Error("数据库端口无效");
+  return { schema, worker, host: host2, database, user, port: +(port2 || 5432), password: password || void 0 };
+}
+var Postgres = class {
+  connection;
+  channel;
+  signal = new Int32Array(new SharedArrayBuffer(4));
+  failed = false;
+  isTransaction = false;
+  constructor(config) {
+    const entry2 = config.worker || (0, import_node_path.resolve)("dist/pg.cjs");
+    if (!(0, import_node_fs.existsSync)(entry2)) throw Error("缺少 PostgreSQL 驱动，请先构建");
+    const { port1, port2 } = new import_node_worker_threads.MessageChannel();
+    this.channel = port1;
+    this.connection = new import_node_worker_threads.Worker(entry2, { workerData: { config, port: port2, signal: this.signal }, transferList: [port2] });
+    this.connection.on("error", () => {
+      this.failed = true;
+    });
+    this.connection.unref();
+    try {
+      this.call({ kind: "start" });
+    } catch (err) {
+      this.destroy();
+      throw err;
+    }
+  }
+  destroy() {
+    this.failed = true;
+    this.channel.close();
+    void this.connection.terminate();
+  }
+  call(request) {
+    if (this.failed) throw Error("PostgreSQL 连接已关闭");
+    Atomics.store(this.signal, 0, 0);
+    this.channel.postMessage(request);
+    const result = Atomics.wait(this.signal, 0, 0, request.kind === "exec" ? 22e3 : 9500);
+    const reply = (0, import_node_worker_threads.receiveMessageOnPort)(this.channel)?.message;
+    if (result === "timed-out" || !reply) {
+      this.destroy();
+      throw Error("PostgreSQL 操作未确认，已停止写入");
+    }
+    if (reply.fatal) this.destroy();
+    if (reply.error) throw Error("PostgreSQL " + reply.error);
+    return reply;
+  }
+  close() {
+    try {
+      if (!this.failed) this.call({ kind: "close" });
+    } finally {
+      this.destroy();
+    }
+  }
+  get available() {
+    return !this.failed;
+  }
+  exec(sql) {
+    this.call({ kind: "exec", sql });
+    if (sql === "BEGIN") this.isTransaction = true;
+    if (sql === "COMMIT" || sql === "ROLLBACK") this.isTransaction = false;
+  }
+  prepare(statement) {
+    let index = 0;
+    const sql = statement.replace(/'(?:''|[^'])*'|"(?:""|[^"])*"|\?/g, (token2) => token2 === "?" ? "$" + ++index : token2);
+    const query = (args) => {
+      if (args.length !== index) throw Error("数据库参数数量不符");
+      return this.call({ kind: "query", sql, args });
+    };
+    return {
+      get: (...args) => query(args).rows?.[0],
+      all: (...args) => query(args).rows || [],
+      run: (...args) => ({ changes: query(args).changes || 0 })
+    };
+  }
+};
+
+// server/pg-schema.ts
+function postgresDDL(sql) {
+  return sql.replace(/\bid INTEGER PRIMARY KEY\b/g, "id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY").replace(/\bINTEGER\b/g, "BIGINT").replace(/\bREAL\b/g, "DOUBLE PRECISION");
+}
+var pgMigrations = migrations.map(postgresDDL);
 
 // server/store.ts
 var token = () => (0, import_node_crypto.randomBytes)(32).toString("base64url");
@@ -4543,6 +4477,23 @@ var Store = class {
   db;
   sql = /* @__PURE__ */ new Map();
   constructor(file) {
+    if (typeof file !== "string") {
+      const db2 = this.db = new Postgres(file);
+      try {
+        const version3 = Number(this.get("SELECT version FROM game_schema WHERE id=1")?.version);
+        check(Number.isInteger(version3) && version3 >= 0 && version3 <= pgMigrations.length, "数据库版本异常或过新");
+        for (let i = version3; i < pgMigrations.length; i++) {
+          this.tx(() => {
+            db2.exec(pgMigrations[i]);
+            this.run("UPDATE game_schema SET version=? WHERE id=1", i + 1);
+          });
+        }
+      } catch (e) {
+        db2.close();
+        throw e;
+      }
+      return;
+    }
     this.db = new import_node_sqlite.DatabaseSync(file);
     this.db.exec("PRAGMA foreign_keys=ON;PRAGMA busy_timeout=3500;PRAGMA journal_mode=WAL;PRAGMA synchronous=FULL;");
     const version2 = Number(this.db.prepare("PRAGMA user_version").get()?.user_version);
@@ -4553,6 +4504,25 @@ var Store = class {
   }
   close() {
     this.db.close();
+  }
+  get postgres() {
+    return this.db instanceof Postgres;
+  }
+  get available() {
+    return !(this.db instanceof Postgres) || this.db.available;
+  }
+  counter(key, alias = "") {
+    if (!/^[a-zA-Z0-9_]+$/.test(key) || alias && !/^[a-z]+$/.test(alias)) throw Error("计数列无效");
+    const c = (alias ? alias + "." : "") + "counts";
+    return this.postgres ? "((" + c + "::jsonb->>'" + key + "')::bigint)" : "json_extract(" + c + ",'$." + key + "')";
+  }
+  job(alias = "") {
+    return "COALESCE(NULLIF(" + this.counter("form", alias) + ",0)," + (alias ? alias + "." : "") + "job)";
+  }
+  integrity() {
+    if (!this.postgres) return this.get("PRAGMA integrity_check")?.integrity_check === "ok" && !this.get("PRAGMA foreign_key_check");
+    const row = this.get("SELECT count(*) AS n FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND NOT convalidated");
+    return row?.n === 0 && this.get("SELECT version FROM game_schema WHERE id=1")?.version === pgMigrations.length;
   }
   stmt(sql) {
     if (!this.sql.has(sql)) this.sql.set(sql, this.db.prepare(sql));
@@ -4568,13 +4538,13 @@ var Store = class {
     return this.stmt(sql).all(...args);
   }
   tx(fn) {
-    this.db.exec("BEGIN IMMEDIATE");
+    this.db.exec(this.postgres ? "BEGIN" : "BEGIN IMMEDIATE");
     try {
       const x = fn();
       this.db.exec("COMMIT");
       return x;
     } catch (e) {
-      this.db.exec("ROLLBACK");
+      if (this.available) this.db.exec("ROLLBACK");
       throw e;
     }
   }
@@ -4587,10 +4557,24 @@ var Store = class {
       this.run("UPDATE devices SET last_seen=? WHERE key=?", Date.now(), digest(key));
       return { aid, key };
     }
+    return this.tx(() => this.createDevice());
+  }
+  createDevice(owner) {
+    check(this.db.isTransaction, "操作需要事务");
+    const key = token(), aid = owner ?? this.get("INSERT INTO accounts(created) VALUES(?) RETURNING id", Date.now()).id;
+    this.run("INSERT INTO devices VALUES(?,?,?)", digest(key), aid, Date.now());
+    return { aid, key };
+  }
+  admitted(key) {
+    return /^[a-zA-Z0-9_-]{43}$/.test(key) ? this.get("SELECT d.aid FROM devices d JOIN admissions a ON a.device=d.key WHERE d.key=?", digest(key))?.aid : void 0;
+  }
+  admit(source, limit) {
     return this.tx(() => {
-      const key2 = token(), aid2 = Number(this.run("INSERT INTO accounts(created) VALUES(?)", Date.now()).lastInsertRowid);
-      this.run("INSERT INTO devices VALUES(?,?,?)", digest(key2), aid2, Date.now());
-      return { aid: aid2, key: key2 };
+      const count = this.get("SELECT count(*) n FROM admissions WHERE source=?", source).n;
+      check(count < limit, "本批测试名额已满");
+      const session = this.createDevice();
+      this.run("INSERT INTO admissions VALUES(?,?,?)", digest(session.key), source, Date.now());
+      return session;
     });
   }
   // A new, empty visitor can join the account of another device via an expiring pairing code.
@@ -4603,7 +4587,7 @@ var Store = class {
     });
   }
   cards(aid) {
-    return this.all("SELECT id,name,COALESCE(NULLIF(json_extract(counts,'$.form'),0),job) job,xp,rank FROM heroes WHERE aid=? ORDER BY id", aid);
+    return this.all("SELECT id,name," + this.job() + " job,xp,rank FROM heroes WHERE aid=? ORDER BY id", aid);
   }
   owns(aid, id) {
     return !!this.get("SELECT 1 FROM heroes WHERE id=? AND aid=?", id, aid);
@@ -4614,7 +4598,7 @@ var Store = class {
     return this.tx(() => {
       check(this.cards(aid).length < 4, "每个账号最多创建四名角色");
       check(!this.get("SELECT 1 FROM heroes WHERE norm=?", norm), "这名字已有人使用");
-      const id = Number(this.run("INSERT INTO heroes(aid,name,norm,job,created) VALUES(?,?,?,?,?)", aid, name, norm, job, Date.now()).lastInsertRowid);
+      const id = this.get("INSERT INTO heroes(aid,name,norm,job,created) VALUES(?,?,?,?,?) RETURNING id", aid, name, norm, job, Date.now()).id;
       const p = this.profile(id);
       p.equipped[0] = gkey(0, 0, -1, 0, true);
       p.bag = { pot: 5, ore: 3, herb: 6 };
@@ -4691,7 +4675,7 @@ var Store = class {
   }
   // Compact ground records to mail once a room closes, or after an unclean shutdown.
   rescue(owner, room) {
-    const rows = this.all("SELECT DISTINCT owner,room FROM pending WHERE (? IS NULL OR owner=?) AND (? IS NULL OR room=?)", owner ?? null, owner ?? null, room ?? null, room ?? null);
+    const rows = this.all("SELECT DISTINCT owner,room FROM pending WHERE (CAST(? AS BIGINT) IS NULL OR owner=?) AND (CAST(? AS TEXT) IS NULL OR room=?)", owner ?? null, owner ?? null, room ?? null, room ?? null);
     for (const a of rows) this.tx(() => {
       const p = this.profile(a.owner);
       const lost = this.all("SELECT uid,sku,qty FROM pending WHERE owner=? AND room=?", a.owner, a.room);
@@ -4709,6 +4693,273 @@ var Store = class {
     return rows.length;
   }
 };
+
+// server/access.ts
+var Throttle = class {
+  entries = /* @__PURE__ */ new Map();
+  allow(id, max, windowMs = 6e4) {
+    const now = Date.now();
+    if (this.entries.size > 2048) {
+      for (const [key, row2] of this.entries) if (row2.until <= now) this.entries.delete(key);
+      if (this.entries.size > 2048 && !this.entries.has(id)) return false;
+    }
+    let row = this.entries.get(id);
+    if (!row || row.until <= now) {
+      row = { until: now + windowMs, n: 0 };
+      this.entries.set(id, row);
+    }
+    return ++row.n <= max;
+  }
+};
+function json(res, status2, value) {
+  res.writeHead(status2, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(JSON.stringify(value));
+}
+async function readJson(req, max = 2048) {
+  check(/^application\/json(?:\s*;.*)?$/i.test(req.headers["content-type"] || ""), "需要 JSON 请求");
+  check(Number(req.headers["content-length"] || 0) <= max, "内容过长");
+  const chunks = [];
+  let size = 0;
+  for await (const b of req) {
+    size += b.length;
+    check(size <= max, "内容过长");
+    chunks.push(b);
+  }
+  const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  check(value && typeof value === "object" && !Array.isArray(value), "内容错误");
+  return value;
+}
+var clientIP = (req) => String(req.headers["x-real-ip"] || "");
+function identity(req, secure) {
+  const pattern = secure ? /(?:^|;\s*)__Host-wj_device=([0-9a-zA-Z_-]{43})(?:;|$)/ : /(?:^|;\s*)wj_device=([0-9a-zA-Z_-]{43})(?:;|$)/;
+  return req.headers.cookie?.match(pattern)?.[1] || "";
+}
+function setIdentity(res, key, secure) {
+  res.setHeader("Set-Cookie", (secure ? "__Host-" : "") + "wj_device=" + key + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000" + (secure ? "; Secure" : ""));
+}
+var Access = class {
+  constructor(origin, hash, seats2 = 64) {
+    this.hash = hash;
+    this.seats = seats2;
+    const url = new URL(origin);
+    if (url.origin !== origin || url.protocol !== "https:") throw Error("公网入口需要完整 HTTPS 来源");
+    if (!/^[a-f0-9]{64}$/.test(hash) || !Number.isSafeInteger(seats2) || seats2 <= 0 || seats2 > 5e3) throw Error("未正确配置测试邀请凭据或名额");
+    this.origin = origin;
+    this.authority = url.host;
+  }
+  hash;
+  seats;
+  origin;
+  authority;
+  rate = new Throttle();
+  trusted(req) {
+    return req.socket.remoteAddress === "127.0.0.1" && req.headers.host === this.authority && req.headers["x-forwarded-proto"] === "https" && !!(0, import_node_net.isIP)(clientIP(req));
+  }
+  verify(code) {
+    return typeof code === "string" && /^[a-zA-Z0-9_-]{12,64}$/.test(code) && (0, import_node_crypto2.timingSafeEqual)(Buffer.from(this.hash, "hex"), Buffer.from(digest(code), "hex"));
+  }
+  enroll(db2, code) {
+    check(this.verify(code), "邀请码有误或已失效");
+    return db2.admit(this.hash, this.seats);
+  }
+  async admit(req, res, db2) {
+    if (req.method !== "POST" || req.headers.origin !== this.origin) {
+      json(res, 403, { error: "请从游戏入口重新进入" });
+      return;
+    }
+    if (!this.rate.allow("invite:" + clientIP(req), 12)) {
+      json(res, 429, { error: "请稍后再试" });
+      return;
+    }
+    try {
+      const { code } = await readJson(req);
+      const current = identity(req, true);
+      if (!db2.admitted(current)) {
+        const session = this.enroll(db2, code);
+        setIdentity(res, session.key, true);
+      }
+      json(res, 200, { ok: true });
+    } catch (e) {
+      json(res, 400, { error: e instanceof RuleError ? e.message : "请求未完成" });
+    }
+  }
+};
+
+// server/net.ts
+function localIp(host2) {
+  return (0, import_node_net2.isIPv4)(host2) && /^(127\.0\.0\.1$|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host2);
+}
+function network(hub2, host2, port2, web, mask = "255.255.255.0", access2) {
+  if (!localIp(host2)) throw Error("请选择本机局域网 IPv4 或 127.0.0.1");
+  if (access2 && host2 !== "127.0.0.1") throw Error("公网游戏服务必须只绑定本机回环接口");
+  let authority = host2 + ":" + port2;
+  const approved = (req) => {
+    if (access2) return access2.trusted(req) || req.socket.remoteAddress === "127.0.0.1" && req.headers.host === authority && req.url === "/health" && !req.headers["x-forwarded-proto"];
+    const ip = req.socket.remoteAddress || "";
+    if (req.headers.host !== authority || !(0, import_node_net2.isIPv4)(ip)) return false;
+    if (host2 === "127.0.0.1") return ip === host2;
+    const src = ip.split("."), target = host2.split(".");
+    return mask.split(".").every((s, i) => (Number(src[i]) & Number(s)) === (Number(target[i]) & Number(s)));
+  };
+  const cached = /* @__PURE__ */ new Map();
+  for (const a of ["index.html", "play.js", "admit.html", "admit.js"]) if ((0, import_node_fs2.existsSync)((0, import_node_path2.join)(web, a))) cached.set(a, (0, import_node_fs2.readFileSync)((0, import_node_path2.join)(web, a)));
+  const mime = { html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8", wav: "audio/wav", mp3: "audio/mpeg", webp: "image/webp", jpg: "image/jpeg", png: "image/png", woff2: "font/woff2" };
+  const app = (0, import_node_http.createServer)((req, res) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; connect-src 'self' " + (access2 ? "wss://" + access2.authority : "ws://" + authority) + "; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+    if (!approved(req)) {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
+    if (access2 && req.url === "/api/admit") {
+      void access2.admit(req, res, hub2.db);
+      return;
+    }
+    if (!["GET", "HEAD"].includes(req.method || "")) {
+      res.writeHead(405);
+      res.end();
+      return;
+    }
+    const path = (req.url || "/").split("?")[0];
+    if (path === "/health") {
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ version, online: [...hub2.online.values()].filter((x) => x.link).length, active: hub2.occupied }));
+      return;
+    }
+    const main = path === "/" || path === "/play" || path === "/index.html";
+    if (!main && path !== "/play.js" && !(access2 && path === "/admit.js") && !/^\/(art|audio)\/[a-zA-Z0-9_-]+\.(wav|mp3|webp|woff2|png|jpg)$/.test(path)) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    let filename = main ? "index.html" : path.slice(1);
+    try {
+      if (main && access2) {
+        if (!hub2.db.admitted(identity(req, true))) filename = "admit.html";
+      } else if (main && req.method === "GET") {
+        setIdentity(res, hub2.db.login(identity(req, false)).key, false);
+      }
+      const data = cached.get(filename) || (0, import_node_fs2.readFileSync)((0, import_node_path2.join)(web, filename));
+      if (!main && path !== "/play.js" && !(access2 && path === "/admit.js")) cached.set(filename, data);
+      const headers = {
+        "Content-Type": mime[filename.split(".").pop()],
+        "Cache-Control": main || path === "/play.js" ? "no-store" : "private, max-age=3600",
+        "Content-Length": data.length
+      };
+      if (req.headers.range && (filename.endsWith(".wav") || filename.endsWith(".mp3"))) {
+        const parts = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
+        if (parts) {
+          const a = Number(parts[1]), b = Math.min(data.length - 1, Number(parts[2] || data.length - 1));
+          if (a > b) {
+            res.writeHead(416);
+            res.end();
+            return;
+          }
+          res.writeHead(206, { ...headers, "Content-Range": "bytes " + a + "-" + b + "/" + data.length, "Accept-Ranges": "bytes", "Content-Length": b - a + 1 });
+          res.end(data.subarray(a, b + 1));
+          return;
+        }
+      }
+      res.writeHead(200, headers);
+      res.end(req.method === "HEAD" ? void 0 : data);
+    } catch (e) {
+      if (main) console.error("读取入口失败", e);
+      res.writeHead(404);
+      res.end();
+    }
+  });
+  const wss = new import_websocket_server.default({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
+  app.on("upgrade", (req, socket, head) => {
+    const origin = req.headers.origin;
+    if (!approved(req) || req.url !== "/game" || origin !== (access2?.origin || "http://" + authority) || wss.clients.size >= 64) {
+      socket.destroy();
+      return;
+    }
+    if (access2 && !access2.rate.allow("connect:" + clientIP(req), 120)) {
+      socket.destroy();
+      return;
+    }
+    const key = identity(req, !!access2), aid = access2 ? hub2.db.admitted(key) : hub2.db.device(key);
+    if (!aid) {
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      const writer = new Writer();
+      const l = hub2.open(aid, key, (data) => {
+        if (ws.readyState !== import_websocket.default.OPEN) return;
+        if (ws.bufferedAmount > 1024 * 1024) {
+          ws.close(1013, "slow");
+          return;
+        }
+        if (ws.bufferedAmount > 131072 && (data.t === "frame" || data.t === "town")) return;
+        ws.send(writer.encode(data));
+      });
+      let pong = Date.now(), bad = 0;
+      const ping = setInterval(() => {
+        if (Date.now() - pong > 32e3) ws.terminate();
+        else if (ws.readyState === import_websocket.default.OPEN) ws.ping();
+      }, 1e4);
+      ws.on("pong", () => pong = Date.now());
+      ws.on("message", (buf, binary) => {
+        if (binary) {
+          ws.close(1003);
+          return;
+        }
+        try {
+          hub2.dispatch(l, JSON.parse(buf.toString()));
+        } catch (e) {
+          if (e instanceof RuleError) {
+            l.toast(e.message, true);
+          } else if (e instanceof SyntaxError) {
+            if (++bad > 4) ws.close(1008);
+          } else {
+            console.error("指令错误", e);
+            l.toast("操作未完成，请重试", true);
+          }
+        }
+      });
+      ws.on("error", () => ws.terminate());
+      ws.on("close", () => {
+        clearInterval(ping);
+        hub2.close(l);
+      });
+    });
+  });
+  let logic, town;
+  const start = () => new Promise((resolve5, reject) => {
+    app.once("error", reject);
+    app.listen(port2, host2, () => {
+      const address = app.address();
+      if (address && typeof address !== "string") authority = host2 + ":" + address.port;
+      let next = performance.now() + 50;
+      logic = setInterval(() => {
+        hub2.pump();
+        const now = performance.now();
+        if (now >= next) {
+          next += 50;
+          if (next <= now) next = now + 50;
+          hub2.frames();
+        }
+      }, 1e3 / 60);
+      town = setInterval(() => hub2.town(), 85);
+      resolve5("http://" + authority);
+    });
+  });
+  const close = () => new Promise((resolve5) => {
+    clearInterval(logic);
+    clearInterval(town);
+    for (const w of wss.clients) w.terminate();
+    wss.close(() => {
+      app.close(() => resolve5());
+      app.closeAllConnections();
+    });
+  });
+  return { start, close };
+}
 
 // server/main.ts
 var import_node_sqlite2 = require("node:sqlite");
@@ -5835,11 +6086,11 @@ function guide(h, u, d, op) {
 }
 
 // server/battle.ts
-var import_node_crypto3 = require("node:crypto");
+var import_node_crypto4 = require("node:crypto");
 
 // server/drops.ts
-var import_node_crypto2 = require("node:crypto");
-var chance = () => (0, import_node_crypto2.randomInt)(16777216) / 16777216;
+var import_node_crypto3 = require("node:crypto");
+var chance = () => (0, import_node_crypto3.randomInt)(16777216) / 16777216;
 var grade = (i) => [7, 11, 12, 13, 14, 15, 16, 17].includes(i) ? "boss" : [5, 6, 10].includes(i) ? "elite" : "regular";
 function loot(i, hard, random = chance, free = false) {
   const g = grade(i), prizes = [], d = roll(i, random, free);
@@ -6440,7 +6691,7 @@ function begin(w, p, k) {
   if (k && p.job === 1) w.fx("focus", p.swing.point, j.color, k === 2 ? 218 : 146, wind);
   return true;
 }
-function resolve(w, p, f) {
+function resolve2(w, p, f) {
   const { clear: clear4, move: move6 } = w.ground;
   const j = p.job, k = f.slot, t = f.target, c = jobs[j].color, x = f.point;
   p.pose = 0.24;
@@ -6626,7 +6877,7 @@ function play(w, p) {
     if (!p.swing && p.pose <= 0 && p.move.x) p.face = Math.sign(p.move.x);
   }
   if (p.swing && (p.swing.t -= tick) <= 0) {
-    resolve(w, p, p.swing);
+    resolve2(w, p, p.swing);
     p.swing = void 0;
   }
   if (p.companion && !p.offline) companion(w, p.companion, p);
@@ -6785,7 +7036,7 @@ var Battle = class {
   hard;
   // Combat rolls are isolated from economic drops. The training suite can replay a bout.
   combatRandom = chance;
-  id = (0, import_node_crypto3.randomUUID)();
+  id = (0, import_node_crypto4.randomUUID)();
   board;
   ground;
   players = /* @__PURE__ */ new Map();
@@ -7855,7 +8106,7 @@ function defend(w, e, c) {
     }
   });
 }
-function resolve2(w, e, c, power) {
+function resolve3(w, e, c, power) {
   const state = w.rite;
   const safe2 = state.active.filter((i) => state.progress[i] === 1).map((i) => w.land.points[i]);
   const win = safe2.length === state.active.length;
@@ -7963,7 +8214,7 @@ function mythMind(w, e) {
     e.pose = 0.36;
     e.cd = rest * (e.hp < e.max * 0.24 ? 0.72 : 1);
     if (c.kind === "ritual") {
-      resolve2(w, e, c, power);
+      resolve3(w, e, c, power);
       return;
     }
     const rays = c.kind === "rays", zones = c.extra || [c.to], col = ["#ff9260", "#a0f666", "#cd9bfa"][w.zone];
@@ -8150,7 +8401,7 @@ function riftAction(h, u, d) {
 }
 
 // server/hub.ts
-var import_node_crypto6 = require("node:crypto");
+var import_node_crypto7 = require("node:crypto");
 
 // server/society.ts
 function guild(s, id) {
@@ -8161,14 +8412,14 @@ function guildList(s) {
 }
 function clan(s, id) {
   const g = guild(s, id);
-  return !g ? [] : s.all("SELECT h.id,h.name,COALESCE(NULLIF(json_extract(h.counts,'$.form'),0),h.job) job,m.merit FROM members m JOIN heroes h ON h.id=m.hero WHERE m.guild=? ORDER BY m.merit DESC", g.id);
+  return !g ? [] : s.all("SELECT h.id,h.name," + s.job("h") + " job,m.merit FROM members m JOIN heroes h ON h.id=m.hero WHERE m.guild=? ORDER BY m.merit DESC", g.id);
 }
 function establish(s, id, input) {
   const name = normalizeName(input), norm = name.toLowerCase();
   s.tx(() => {
     check(!guild(s, id), "已加入宗门，请先退出");
     check(!s.get("SELECT 1 FROM guilds WHERE norm=?", norm), "宗门名称已被使用");
-    const now = Date.now(), gid = s.run("INSERT INTO guilds(name,norm,chief,created) VALUES(?,?,?,?)", name, norm, id, now).lastInsertRowid;
+    const now = Date.now(), gid = s.get("INSERT INTO guilds(name,norm,chief,created) VALUES(?,?,?,?) RETURNING id", name, norm, id, now).id;
     s.run("INSERT INTO members(hero,guild,joined) VALUES(?,?,?)", id, gid, now);
   });
 }
@@ -8210,9 +8461,9 @@ function contact(s, id, other, action) {
 }
 function leaders(s) {
   return {
-    top: s.all("SELECT name,COALESCE(NULLIF(json_extract(counts,'$.form'),0),job) job,xp,rank FROM heroes ORDER BY rank DESC,xp DESC,id LIMIT 40"),
+    top: s.all("SELECT name," + s.job() + " job,xp,rank FROM heroes ORDER BY rank DESC,xp DESC,id LIMIT 40"),
     races: s.all("SELECT h.name,r.zone,r.party_size,r.difficulty,min(r.elapsed) elapsed FROM records r JOIN heroes h ON h.id=r.owner WHERE r.win=1 GROUP BY r.zone,r.difficulty,r.party_size,h.id ORDER BY difficulty DESC,zone,party_size,elapsed LIMIT 80"),
-    duels: s.all("SELECT name,json_extract(counts,'$.duels') wins FROM heroes WHERE json_extract(counts,'$.duels')>0 ORDER BY wins DESC LIMIT 50"),
+    duels: s.all("SELECT name," + s.counter("duels") + " wins FROM heroes WHERE " + s.counter("duels") + ">0 ORDER BY wins DESC LIMIT 50"),
     guilds: guildList(s).slice(0, 40)
   };
 }
@@ -8354,7 +8605,7 @@ var Citizen = class {
 };
 
 // server/trade.ts
-var import_node_crypto4 = require("node:crypto");
+var import_node_crypto5 = require("node:crypto");
 
 // shared/trade.ts
 var fee = (n) => Math.floor(n / 20);
@@ -8363,7 +8614,7 @@ var blank = () => ({ gold: 0, items: {} });
 // server/trade.ts
 function newDeal(a, b) {
   check(a !== b, "不能与自己交易");
-  return { id: (0, import_node_crypto4.randomUUID)(), users: [a, b], rev: 0, offers: [blank(), blank()], locked: [false, false], ok: [false, false], until: Date.now() + 18e4 };
+  return { id: (0, import_node_crypto5.randomUUID)(), users: [a, b], rev: 0, offers: [blank(), blank()], locked: [false, false], ok: [false, false], until: Date.now() + 18e4 };
 }
 function side(deal, id, dealId, rev) {
   check(deal.id === dealId && deal.users.includes(id), "交易已结束");
@@ -8490,7 +8741,7 @@ function expire(s) {
 }
 
 // server/party.ts
-var import_node_crypto5 = require("node:crypto");
+var import_node_crypto6 = require("node:crypto");
 function cancelDeal(h, a, why = "交易已取消") {
   const d = a.deal;
   if (d) for (const id of d.users) {
@@ -8594,7 +8845,7 @@ function invite(h, from, d) {
   check(!to.inbox.some((i) => i.from === from.id && i.kind === kind), "已发送邀请");
   check(to.inbox.length < 10, "对方收到的邀请过多");
   if (kind === "party" && !from.party) createParty(from);
-  const msg = { kind, id: (0, import_node_crypto5.randomUUID)(), from: from.id, name: from.name, ends: Date.now() + 45e3, detail: from.guild?.name || "" };
+  const msg = { kind, id: (0, import_node_crypto6.randomUUID)(), from: from.id, name: from.name, ends: Date.now() + 45e3, detail: from.guild?.name || "" };
   to.inbox.push(msg);
   h.social();
   from.note("邀请已发出");
@@ -8779,14 +9030,21 @@ var Hub = class {
     this.social();
   }
   social(only) {
+    const audience = (only ? [only] : [...this.online.values()]).filter((u) => u.link);
+    if (!audience.length) return;
     const members = [...this.online.values()].map((u) => u.info());
     const guilds = guildList(this.db);
-    for (const u of only ? [only] : this.online.values()) {
-      if (!u.link) continue;
-      const c = this.db.all("SELECT c.type,c.other,h.name,h.job,h.xp,h.rank FROM contacts c JOIN heroes h ON h.id=c.other WHERE owner=?", u.id);
+    const relations = this.db.all(
+      "SELECT c.owner,c.type,c.other,h.name," + this.db.job("h") + " job,h.xp,h.rank FROM contacts c JOIN heroes h ON h.id=c.other WHERE owner IN (" + audience.map(() => "?").join(",") + ")",
+      ...audience.map((u) => u.id)
+    );
+    const rosters = /* @__PURE__ */ new Map();
+    for (const u of audience) {
+      const c = relations.filter((row) => row.owner === u.id);
+      if (u.guild && !rosters.has(u.guild.id)) rosters.set(u.guild.id, clan(this.db, u.id));
       const visible = [...members];
       for (const rel of c) if (!visible.some((x) => x.id === rel.other)) visible.push({ id: rel.other, name: rel.name, job: rel.job, xp: rel.xp, rank: rel.rank, mode: "town", location: 0, guild: "", gid: 0, ready: false, party: 0, online: false });
-      const soc = { members: visible, party: u.party || null, deal: u.deal || null, inbox: u.inbox, friends: c.filter((x) => x.type === "friend").map((x) => x.other), blocked: c.filter((x) => x.type === "block").map((x) => x.other), guilds, clan: u.guild ? clan(this.db, u.id) : [] };
+      const soc = { members: visible, party: u.party || null, deal: u.deal || null, inbox: u.inbox, friends: c.filter((x) => x.type === "friend").map((x) => x.other), blocked: c.filter((x) => x.type === "block").map((x) => x.other), guilds, clan: u.guild ? rosters.get(u.guild.id) : [] };
       const war = findWar(this, u.guild?.id);
       if (war) soc.war = war.info(u);
       u.send({ t: "people", soc });
@@ -8939,7 +9197,7 @@ var Hub = class {
       for (const [k, v] of this.codes) if (v.aid === l.aid) this.codes.delete(k);
       let value = "";
       do
-        value = String((0, import_node_crypto6.randomInt)(1e7, 1e8));
+        value = String((0, import_node_crypto7.randomInt)(1e7, 1e8));
       while (this.codes.has(value));
       this.codes.set(value, { aid: l.aid, end: Date.now() + 12e4 });
       u.send({ t: "inviteCode", value });
@@ -9075,46 +9333,53 @@ var Hub = class {
 };
 
 // server/main.ts
-var import_node_crypto7 = require("node:crypto");
+var import_node_crypto8 = require("node:crypto");
 var ips = Object.entries((0, import_node_os.networkInterfaces)()).flatMap(([name, arr]) => (arr || []).filter((n) => n.family === "IPv4" && localIp(n.address)).map((n) => ({ ...n, name })));
 var pick = ips.find((i) => i.address === process.env.WJ_HOST) || ips.find((i) => /wlan|wi-?fi|无线/i.test(i.name)) || ips.find((i) => !i.internal && !/virtual|docker|wsl|hyper|vethernet/i.test(i.name)) || ips.find((i) => i.internal);
 if (!pick || process.env.WJ_HOST && pick.address !== process.env.WJ_HOST) throw Error("指定的局域网 IP 不在本机");
-var base2 = (0, import_node_path2.resolve)(__dirname, "..");
-var root = (0, import_node_path2.resolve)(process.env.WJ_DATA || (0, import_node_path2.join)(base2, "data"));
+var base2 = (0, import_node_path3.resolve)(__dirname, "..");
+var root = (0, import_node_path3.resolve)(process.env.WJ_DATA || (0, import_node_path3.join)(base2, "data"));
 var port = Number(process.env.WJ_PORT || 8080);
 var host = pick.address;
-(0, import_node_fs2.mkdirSync)(root, { recursive: true });
-var lease = new import_node_sqlite2.DatabaseSync((0, import_node_path2.join)(root, "service.lock"));
+var access = process.env.WJ_PUBLIC_ORIGIN ? new Access(process.env.WJ_PUBLIC_ORIGIN, process.env.WJ_INVITE_HASH || "", Number(process.env.WJ_INVITE_LIMIT || 64)) : void 0;
+if (access && (process.env.WJ_DB !== "postgres" || host !== "127.0.0.1")) throw Error("公网模式必须使用本机反向代理和专用 PostgreSQL");
+(0, import_node_fs3.mkdirSync)(root, { recursive: true });
+var lease = new import_node_sqlite2.DatabaseSync((0, import_node_path3.join)(root, "service.lock"));
 try {
   lease.exec("BEGIN EXCLUSIVE");
 } catch {
   lease.close();
   throw Error("该存档目录已有联机服务运行");
 }
-var db = new Store((0, import_node_path2.join)(root, "wanjie.sqlite"));
+if (process.env.WJ_DB && !["sqlite", "postgres"].includes(process.env.WJ_DB)) throw Error("不支持的数据库");
+var db = new Store(process.env.WJ_DB === "postgres" ? localTarget("wanjie", (0, import_node_path3.join)(base2, "dist/pg.cjs")) : (0, import_node_path3.join)(root, "wanjie.sqlite"));
 var hub = new Hub(db);
-var server = network(hub, host, port, (0, import_node_path2.join)(base2, "public"), pick.netmask);
+var server = network(hub, host, port, (0, import_node_path3.join)(base2, "public"), pick.netmask, access);
 async function launch() {
   const address = await server.start();
-  const channel = (0, import_node_crypto7.randomUUID)(), signal = (0, import_node_path2.join)(root, channel + ".stop");
-  (0, import_node_fs2.writeFileSync)((0, import_node_path2.join)(root, "status.json"), JSON.stringify({ address, pid: process.pid, version, channel }));
+  const channel = (0, import_node_crypto8.randomUUID)(), signal = (0, import_node_path3.join)(root, channel + ".stop");
+  (0, import_node_fs3.writeFileSync)((0, import_node_path3.join)(root, "status.json"), JSON.stringify({ address, pid: process.pid, version, channel }));
   console.log("万界传奇  v" + version + "   " + address + "/");
-  console.log("局域网联机版 · 请在同一网络打开以上地址。按 Ctrl+C 正常关闭。");
+  console.log(access ? "独立测试入口已启用。" : "局域网联机版 · 请在同一网络打开以上地址。按 Ctrl+C 正常关闭。");
   let closing = false;
   const stop = async () => {
     if (closing) return;
     closing = true;
     clearInterval(control);
     await server.close();
-    db.rescue();
+    if (db.available) db.rescue();
     db.close();
-    if ((0, import_node_fs2.existsSync)((0, import_node_path2.join)(root, "status.json"))) (0, import_node_fs2.unlinkSync)((0, import_node_path2.join)(root, "status.json"));
+    if ((0, import_node_fs3.existsSync)((0, import_node_path3.join)(root, "status.json"))) (0, import_node_fs3.unlinkSync)((0, import_node_path3.join)(root, "status.json"));
     lease.close();
     console.log("已安全停止。");
   };
   const control = setInterval(() => {
-    if (!(0, import_node_fs2.existsSync)(signal)) return;
-    (0, import_node_fs2.unlinkSync)(signal);
+    if (!db.available) {
+      console.error("存档连接中断，停止游戏服务");
+      process.exit(1);
+    }
+    if (!(0, import_node_fs3.existsSync)(signal)) return;
+    (0, import_node_fs3.unlinkSync)(signal);
     if (!hub.occupied) void stop();
     else console.log("仍有未结交易或房间，继续运行");
   }, 550);

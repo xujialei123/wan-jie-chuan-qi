@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Hub} from '../server/hub.ts'
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {Wild} from '../server/outdoors.ts'
 import {strike} from '../server/impact.ts'
 import {layout,provinces,perTown,tileKey} from '../shared/world.ts'

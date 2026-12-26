@@ -87,4 +87,10 @@ CREATE TABLE myth_kills(
  honors TEXT NOT NULL, created INTEGER NOT NULL
 );
 CREATE INDEX myth_by_land ON myth_kills(zone,created DESC);
+`, `
+CREATE TABLE admissions(
+ device TEXT PRIMARY KEY REFERENCES devices(key) ON DELETE CASCADE,
+ source TEXT NOT NULL, created INTEGER NOT NULL
+);
+CREATE INDEX admission_cohort ON admissions(source);
 `]

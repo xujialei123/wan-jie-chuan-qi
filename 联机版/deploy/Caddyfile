@@ -1,0 +1,34 @@
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	default_sni {$WJ_SITE}
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 8s
+			read_body 12s
+			idle 75s
+		}
+		max_header_size 16KB
+	}
+}
+
+https://{$WJ_SITE} {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+			disable_http_challenge
+		}
+	}
+	request_body {
+		max_size 32KB
+	}
+	encode gzip
+	reverse_proxy 127.0.0.1:18080 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto https
+		header_up -X-WJ-Admin
+	}
+}

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {change,type Data,type Action} from '../server/economy.ts'
 import {gkey,pack,statBlock} from '../shared/model.ts'
 const s=new Store(':memory:'),p=s.create(s.login('').aid,"庄生",2)
@@ -24,5 +24,5 @@ s.mutate(p.id,'mailtest','测试',x=>x.mail.herb=999)
 const r=go('receiveAll')
 assert.equal(pack(r).load,pack(r).max);assert.ok(r.mail.herb)
 assert.throws(()=>go('receive',{k:'herb'}))
-assert.ok(s.get('PRAGMA integrity_check')?.integrity_check==='ok')
+assert.ok(s.integrity())
 s.close();console.log('PASS economy: claim once, vault, mail, crafting, locks, skill, rank, gear, upgrades, rollback and validation')

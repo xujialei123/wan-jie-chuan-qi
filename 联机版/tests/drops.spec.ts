@@ -1,4 +1,4 @@
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {gkey} from '../shared/model.ts'
 import {rng,names,pools} from '../shared/loot.ts'
 import {DropBoard,loot} from '../server/drops.ts'

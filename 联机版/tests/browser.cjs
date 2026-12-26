@@ -1,7 +1,7 @@
 const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),esbuild=require('esbuild')
 const make=esbuild.buildSync({stdin:{contents:`
-import {Store} from './server/store'
+import {Store} from './tests/storage'
 import {network} from './server/net'
 import {Hub} from './server/hub'
 export function create(){

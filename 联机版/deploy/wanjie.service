@@ -1,0 +1,32 @@
+[Unit]
+Description=Wanjie game server
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=wanjie
+Group=wanjie
+WorkingDirectory=/opt/wanjie/current
+EnvironmentFile=/etc/wanjie/game.env
+ExecStart=/usr/local/bin/node --no-warnings /opt/wanjie/current/dist/serve.cjs
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=30
+StateDirectory=wanjie
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+RestrictSUIDSGID=true
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target

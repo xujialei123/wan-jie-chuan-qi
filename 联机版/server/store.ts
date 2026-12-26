@@ -1,15 +1,28 @@
 import {DatabaseSync,type SQLInputValue,type StatementSync} from "node:sqlite"
 import {randomBytes,createHash} from "node:crypto"
 import {migrations} from "./schema.ts"
+import {Postgres,type PgTarget} from './postgres.ts'
+import {pgMigrations} from './pg-schema.ts'
 import {add,amount,check,defaults,describe,gkey,int,normalizeName,safe,type HeroCard,type Profile,type Area} from "../shared/model.ts"
 
 export type Value=SQLInputValue
 export const token=()=>randomBytes(32).toString('base64url')
-const digest=(key:string)=>createHash("sha256").update(key).digest("hex")
+export const digest=(key:string)=>createHash("sha256").update(key).digest("hex")
 export class Store{
- readonly db:DatabaseSync
- private sql=new Map<string,StatementSync>()
- constructor(file:string){
+ readonly db:DatabaseSync|Postgres
+ private sql=new Map<string,StatementSync|ReturnType<Postgres['prepare']>>()
+ constructor(file:string|PgTarget){
+  if(typeof file!=='string'){
+   const db=this.db=new Postgres(file)
+   try{
+    const version=Number(this.get('SELECT version FROM game_schema WHERE id=1')?.version)
+    check(Number.isInteger(version)&&version>=0&&version<=pgMigrations.length,'数据库版本异常或过新')
+    for(let i=version;i<pgMigrations.length;i++){
+     this.tx(()=>{db.exec(pgMigrations[i]);this.run('UPDATE game_schema SET version=? WHERE id=1',i+1)})
+    }
+   }catch(e){db.close();throw e}
+   return
+  }
   this.db=new DatabaseSync(file)
   this.db.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=3500;PRAGMA journal_mode=WAL;PRAGMA synchronous=FULL;')
   const version=Number(this.db.prepare("PRAGMA user_version").get()?.user_version)
@@ -19,6 +32,21 @@ export class Store{
   }
  }
  close(){this.db.close()}
+ get postgres(){return this.db instanceof Postgres}
+ get available(){return !(this.db instanceof Postgres)||this.db.available}
+ counter(key:string,alias=''){
+  if(!/^[a-zA-Z0-9_]+$/.test(key)||alias&&!/^[a-z]+$/.test(alias))throw Error('计数列无效')
+  const c=(alias?alias+'.':'')+'counts'
+  return this.postgres?"(("+c+"::jsonb->>'"+key+"')::bigint)":"json_extract("+c+",'$."+key+"')"
+ }
+ job(alias=''){
+  return "COALESCE(NULLIF("+this.counter('form',alias)+",0),"+(alias?alias+'.':'')+"job)"
+ }
+ integrity(){
+  if(!this.postgres)return this.get('PRAGMA integrity_check')?.integrity_check==='ok'&&!this.get('PRAGMA foreign_key_check')
+  const row=this.get("SELECT count(*) AS n FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND NOT convalidated")
+  return row?.n===0&&this.get('SELECT version FROM game_schema WHERE id=1')?.version===pgMigrations.length
+ }
  stmt(sql:string){
   if(!this.sql.has(sql))this.sql.set(sql,this.db.prepare(sql))
   return this.sql.get(sql)!
@@ -27,9 +55,9 @@ export class Store{
  get<T=Record<string,any>>(sql:string,...args:Value[]){return this.stmt(sql).get(...args) as T|undefined}
  all<T=Record<string,any>>(sql:string,...args:Value[]){return this.stmt(sql).all(...args) as T[]}
  tx<T>(fn:()=>T):T{
-  this.db.exec('BEGIN IMMEDIATE')
+  this.db.exec(this.postgres?'BEGIN':'BEGIN IMMEDIATE')
   try{const x=fn();this.db.exec('COMMIT');return x}
-  catch(e){this.db.exec('ROLLBACK');throw e}
+  catch(e){if(this.available)this.db.exec('ROLLBACK');throw e}
  }
  device(key:string){return /^[a-zA-Z0-9_-]{43}$/.test(key)?this.get<{aid:number}>('SELECT aid FROM devices WHERE key=?',digest(key))?.aid:undefined}
  login(key:string){
@@ -38,10 +66,24 @@ export class Store{
    this.run('UPDATE devices SET last_seen=? WHERE key=?',Date.now(),digest(key))
    return {aid,key}
   }
+  return this.tx(()=>this.createDevice())
+ }
+ createDevice(owner?:number){
+  check(this.db.isTransaction,'操作需要事务')
+  const key=token(),aid=owner??this.get<{id:number}>("INSERT INTO accounts(created) VALUES(?) RETURNING id",Date.now())!.id
+  this.run("INSERT INTO devices VALUES(?,?,?)",digest(key),aid,Date.now())
+  return {aid,key}
+ }
+ admitted(key:string){
+  return /^[a-zA-Z0-9_-]{43}$/.test(key)?this.get<{aid:number}>('SELECT d.aid FROM devices d JOIN admissions a ON a.device=d.key WHERE d.key=?',digest(key))?.aid:undefined
+ }
+ admit(source:string,limit:number){
   return this.tx(()=>{
-    const key=token(),aid=Number(this.run("INSERT INTO accounts(created) VALUES(?)",Date.now()).lastInsertRowid)
-    this.run("INSERT INTO devices VALUES(?,?,?)",digest(key),aid,Date.now())
-    return {aid,key}
+   const count=this.get<{n:number}>('SELECT count(*) n FROM admissions WHERE source=?',source)!.n
+   check(count<limit,'本批测试名额已满')
+   const session=this.createDevice()
+   this.run('INSERT INTO admissions VALUES(?,?,?)',digest(session.key),source,Date.now())
+   return session
   })
  }
  // A new, empty visitor can join the account of another device via an expiring pairing code.
@@ -53,14 +95,14 @@ export class Store{
    this.run("DELETE FROM accounts WHERE id=? AND NOT EXISTS(SELECT 1 FROM devices WHERE aid=?)",visitor,visitor)
   })
  }
- cards(aid:number){return this.all<HeroCard>("SELECT id,name,COALESCE(NULLIF(json_extract(counts,'$.form'),0),job) job,xp,rank FROM heroes WHERE aid=? ORDER BY id",aid)}
+ cards(aid:number){return this.all<HeroCard>("SELECT id,name,"+this.job()+" job,xp,rank FROM heroes WHERE aid=? ORDER BY id",aid)}
  owns(aid:number,id:number){return !!this.get("SELECT 1 FROM heroes WHERE id=? AND aid=?",id,aid)}
  create(aid:number,input:unknown,job:number){
   const name=normalizeName(input),norm=name.toLowerCase();int(job,0,3)
   return this.tx(()=>{
    check(this.cards(aid).length<4,"每个账号最多创建四名角色")
    check(!this.get("SELECT 1 FROM heroes WHERE norm=?",norm),"这名字已有人使用")
-   const id=Number(this.run("INSERT INTO heroes(aid,name,norm,job,created) VALUES(?,?,?,?,?)",aid,name,norm,job,Date.now()).lastInsertRowid)
+   const id=this.get<{id:number}>("INSERT INTO heroes(aid,name,norm,job,created) VALUES(?,?,?,?,?) RETURNING id",aid,name,norm,job,Date.now())!.id
    const p=this.profile(id)
    p.equipped[0]=gkey(0,0,-1,0,true)
    // Entry supplies are small, sufficient to immediately try trade and crafting.
@@ -132,7 +174,7 @@ export class Store{
  }
  // Compact ground records to mail once a room closes, or after an unclean shutdown.
  rescue(owner?:number,room?:string){
-  const rows=this.all<{owner:number,room:string}>("SELECT DISTINCT owner,room FROM pending WHERE (? IS NULL OR owner=?) AND (? IS NULL OR room=?)",owner??null,owner??null,room??null,room??null)
+  const rows=this.all<{owner:number,room:string}>("SELECT DISTINCT owner,room FROM pending WHERE (CAST(? AS BIGINT) IS NULL OR owner=?) AND (CAST(? AS TEXT) IS NULL OR room=?)",owner??null,owner??null,room??null,room??null)
   for(const a of rows)this.tx(()=>{
    const p=this.profile(a.owner)
    const lost=this.all('SELECT uid,sku,qty FROM pending WHERE owner=? AND room=?',a.owner,a.room)

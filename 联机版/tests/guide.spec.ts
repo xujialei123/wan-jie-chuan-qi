@@ -1,4 +1,4 @@
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {Hub} from '../server/hub.ts'
 import {guide,Scribe,question} from '../server/guide.ts'
 import {residents,localLine,errand} from '../shared/residents.ts'

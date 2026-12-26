@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {DropBoard} from '../server/drops.ts'
 import {settleKill,history,chooseLoss} from '../server/outlaw.ts'
 import {gkey,add} from '../shared/model.ts'

@@ -118,14 +118,19 @@ export class Hub{
   this.social()
  }
  social(only?:Citizen){
+  const audience=(only?[only]:[...this.online.values()]).filter(u=>u.link)
+  if(!audience.length)return
   const members=[...this.online.values()].map(u=>u.info())
   const guilds=guildList(this.db)
-  for(const u of only?[only]:this.online.values()){
-   if(!u.link)continue
-   const c=this.db.all<{type:string,other:number,name:string,job:number,xp:number,rank:number}>('SELECT c.type,c.other,h.name,h.job,h.xp,h.rank FROM contacts c JOIN heroes h ON h.id=c.other WHERE owner=?',u.id)
+  const relations=this.db.all<{owner:number,type:string,other:number,name:string,job:number,xp:number,rank:number}>(
+   'SELECT c.owner,c.type,c.other,h.name,'+this.db.job('h')+' job,h.xp,h.rank FROM contacts c JOIN heroes h ON h.id=c.other WHERE owner IN ('+audience.map(()=>'?').join(',')+')',...audience.map(u=>u.id))
+  const rosters=new Map<number,ReturnType<typeof clan>>()
+  for(const u of audience){
+   const c=relations.filter(row=>row.owner===u.id)
+   if(u.guild&&!rosters.has(u.guild.id))rosters.set(u.guild.id,clan(this.db,u.id))
    const visible=[...members]
    for(const rel of c)if(!visible.some(x=>x.id===rel.other))visible.push({id:rel.other,name:rel.name,job:rel.job,xp:rel.xp,rank:rel.rank,mode:'town',location:0,guild:'',gid:0,ready:false,party:0,online:false})
-   const soc:Society={members:visible,party:u.party||null,deal:u.deal||null,inbox:u.inbox,friends:c.filter(x=>x.type==='friend').map(x=>x.other),blocked:c.filter(x=>x.type==='block').map(x=>x.other),guilds,clan:u.guild?clan(this.db,u.id):[]}
+   const soc:Society={members:visible,party:u.party||null,deal:u.deal||null,inbox:u.inbox,friends:c.filter(x=>x.type==='friend').map(x=>x.other),blocked:c.filter(x=>x.type==='block').map(x=>x.other),guilds,clan:u.guild?rosters.get(u.guild.id)!:[]}
    const war=findWar(this,u.guild?.id)
    if(war)soc.war=war.info(u)
    u.send({t:'people',soc})

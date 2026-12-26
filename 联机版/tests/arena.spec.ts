@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {Hub} from '../server/hub.ts'
 import {matches,challenge,canChallenge,enlistWar,findWar,Arena} from '../server/arena.ts'
 import {invite,respond} from '../server/party.ts'
@@ -137,6 +137,6 @@ try{
  run(last,124)
  assert.equal(last.outcomes.get(a.id),'draw')
  back(a,b)
- assert(!db.get('SELECT * FROM pending'));assert(!db.get('PRAGMA foreign_key_check'))
+ assert(!db.get('SELECT * FROM pending'));assert(db.integrity())
  console.log('PASS war: two leaders, roster, seats, resistance to reentry, 3s capture, contest, flip, KO, 6s respawn, merit, score, clock')
 }finally{db.close()}

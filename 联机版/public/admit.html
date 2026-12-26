@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>万界传奇 · 云津测试服</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10182d">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f6fafb;background:#0a1428;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+button,input{font:inherit}
+button{color:inherit;cursor:pointer}
+.gate{min-height:100vh;min-height:100svh;isolation:isolate;position:relative;display:grid;grid-template-rows:auto 1fr auto;padding:clamp(20px,4.6vh,60px) 5vw 26px;overflow:hidden}
+.sky,.herald,.veil{position:absolute;inset:0;pointer-events:none;z-index:-1}
+.sky{background:linear-gradient(90deg,#0d1935 2%,#142b46e6 18%,#1d325838 57%,transparent 80%),url('/art/bg.webp') center /cover no-repeat;z-index:-3}
+.herald{background:url('/art/main.webp') 56% top/contain no-repeat;inset:2% -2% -45% 39%;z-index:-2;filter:drop-shadow(2px 6px 26px #14294746)}
+.veil{background:linear-gradient(0deg,#081223dc,transparent 28%),linear-gradient(90deg,#0c142ba3,#121f3bb0 22%,#161e3a00 62%)}
+header,footer,header span,.bar,.help{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{color:#e5fff9;font-size:15px;letter-spacing:.16em}
+header span,.help{gap:10px}
+svg{display:block;flex:none}
+.help{border:1px solid #ffffff47;background:#14234070;padding:10px 16px;font-size:14px;letter-spacing:.06em;border-radius:26px;backdrop-filter:blur(8px)}
+.help:hover,.help:focus{background:#1b3c58}
+section{align-self:center;justify-self:start;margin:5vh 0 3vh 5vw;width:min(34vw,460px)}
+h1{margin:0 -8% 2px}
+h1 img{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 12px #63dce438)}
+.tag{display:flex;align-items:center;gap:15px;justify-content:center;font:clamp(16px,1.45vw,22px) "STKaiti","KaiTi",serif;color:#e5f6ff;letter-spacing:.24em;margin:19px 0 clamp(32px,6vh,86px)}
+.tag:before,.tag:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#a4e7ef)}
+.tag:after{transform:rotate(180deg)}
+.bar{border:1px solid #ccf9ff69;border-radius:12px;background:#08152b85;gap:12px;padding:0 20px;box-shadow:0 6px 20px #0000000c;backdrop-filter:blur(13px);color:#aff7e9}
+.bar:focus-within{outline:2px solid #87efe5;outline-offset:3px}
+input{display:block;width:100%;outline:none;border:none;background:none;height:clamp(52px,7vh,65px);font-size:17px;color:#fff;letter-spacing:.12em}
+input::placeholder{color:#d2dfefc9;letter-spacing:.05em}
+.go{display:flex;align-items:center;justify-content:center;gap:18px;border:0;font-size:19px;font-weight:650;letter-spacing:.19em;color:#103043;border-radius:12px;background:linear-gradient(110deg,#b2ffef,#69e0d9);width:100%;height:clamp(53px,7.3vh,69px);margin-top:16px;box-shadow:0 9px 36px #4bd8e333;transition:filter .25s,transform .25s}
+.go:not(:disabled):hover{filter:brightness(1.11);transform:translateY(-2px)}
+.go:disabled{opacity:.68}
+output{display:block;margin-top:12px;min-height:24px;color:#c3edeb;font-size:14px;text-align:center;line-height:1.55}
+output.error{color:#ffd4ba}
+footer{color:#c8d9e3;font-size:13px;letter-spacing:.06em}
+dialog{background:#14263b;color:#f7fdff;max-width:min(91vw,440px);padding:26px;border:1px solid #79e1e855;border-radius:20px;box-shadow:0 20px 70px #080f2659}
+dialog::backdrop{background:#041024b3;backdrop-filter:blur(7px)}
+dialog h2{margin:0 0 18px;font-size:22px}
+dialog p{line-height:1.72;color:#d4e4ee;margin:8px 0}
+dialog .go{height:48px;font-size:16px}
+@media(min-aspect-ratio:2/1){.herald{inset:1% -2% -80% 34%}.sky{background-position:50% 35%}}
+@media(max-height:570px) and (orientation:landscape){
+ .gate{padding:10px max(5vw,env(safe-area-inset-left)) 10px}
+ header{font-size:12px}.help{font-size:12px;padding:6px 10px}
+ section{margin:5px 0 4px 4vw;width:min(37vw,380px)}
+ h1{width:min(97%,71vh);margin:auto}.tag{margin:3px 0 16px;font-size:15px}
+ input{height:43px;font-size:16px}.go{height:46px;font-size:17px;margin-top:10px}
+ output{margin-top:6px;font-size:12px;min-height:18px}footer{font-size:11px}
+}
+@media(max-aspect-ratio:1/1){
+ .gate{padding:20px max(6vw,env(safe-area-inset-left)) max(18px,env(safe-area-inset-bottom))}
+ header{font-size:13px;text-shadow:0 2px 7px #081122}.help{font-size:12px;padding:7px 10px}
+ .herald{inset:5% -32% -10% -15%;background-position:50% top}
+ .sky{background-image:linear-gradient(180deg,#0b172a80,transparent 27%),url('/art/bg.webp')}
+ .veil{background:linear-gradient(0deg,#09142b 0%,#102139ef 33%,#16274070 54%,transparent 72%)}
+ section{align-self:end;width:min(94%,440px);justify-self:center;margin:26vh 0 2vh}
+ h1{margin:auto;width:min(100%,48vh)}.tag{margin:8px auto 28px}
+ footer{justify-content:center;text-align:center;font-size:11px}footer span:last-child{display:none}
+}
+</style>
+<script defer src="/admit.js"></script>
+</head>
+<body>
+<main class="gate">
+<div class="sky"></div><div class="herald"></div><div class="veil"></div>
+<header><span><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="#adf8ed" stroke-width="1.7" aria-hidden="true"><path d="M20 2 37 19 20 38 3 19ZM7 23l8-10 8 12 4-6 6 5M12 30l7-9m4-2-3-7 4 2"/></svg>云津 · 联机测试</span><button class="help" type="button" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="8.6"/><path d="M7.5 7.8a2.5 2.5 0 1 1 4.2 1.8q-1.7 1-1.7 2M10 13.4v1.5"/></svg>试玩说明</button></header>
+<section>
+<h1><img src="/art/title.webp" alt="万界传奇" width="1380" height="460"></h1>
+<p class="tag">九域失时 · 一剑寻归</p>
+<form>
+<label class="bar"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9m-4 4 3 3m-6 0 2 2"/></svg><input type="password" maxlength="64" required aria-label="测试邀请码" placeholder="输入测试邀请码" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+<button class="go" type="submit"><span>进入万界</span><svg width="27" height="20" viewBox="0 0 27 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 10h24L15 2m10 8-10 8"/></svg></button>
+<output aria-live="polite"></output>
+</form>
+</section>
+<footer><span>测试服独立存档 · 建议横屏游玩</span><span>万界传奇　云津服</span></footer>
+</main>
+<dialog>
+<h2>初到云津</h2>
+<p>使用测试邀请链接或邀请码进入。请在自己的设备上游玩，浏览器会保存你的登录身份。</p>
+<p>首次进入可选剑修、法修、符修或灵医。在桃溪村领取主线任务，走近村长听他讲述失落的时辰。</p>
+<p>切磋无损，野外争夺和自由夺宝有爆装风险。测试服和局域网的角色各自保存。</p>
+<form method="dialog"><button class="go">知道了</button></form>
+</dialog>
+</body></html>

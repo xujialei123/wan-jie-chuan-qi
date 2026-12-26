@@ -1,5 +1,5 @@
 // These input traces are bundled only by tests/run.cjs. No in-game autoplay.
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {Hub} from '../server/hub.ts'
 import {Battle} from '../server/battle.ts'
 import {Contest} from '../server/contest.ts'

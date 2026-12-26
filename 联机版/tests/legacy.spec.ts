@@ -1,4 +1,4 @@
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {change} from '../server/economy.ts'
 import {legacies} from '../shared/legacy.ts'
 import {career} from '../shared/model.ts'

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {Hub} from '../server/hub.ts'
 import {tales,titleOf} from '../shared/fates.ts'
 import type {Data} from '../server/economy.ts'
@@ -40,6 +40,6 @@ try{
  assert.equal(titleOf(b.u.p),'守关人')
  assert.equal(db.all('SELECT * FROM fates WHERE scope=0').length,2)
  assert.equal(db.all('SELECT * FROM fates').length,14)
- assert.equal(db.get('PRAGMA integrity_check')?.integrity_check,'ok')
+ assert.equal(db.integrity(),true)
  console.log('PASS 8 tales, proximity, gates, mutually exclusive endings, once per hero and server-wide winners')
 }finally{db.close()}

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {Hub} from '../server/hub.ts'
 import {Rift} from '../server/rift.ts'
 import {monsterHurt,strike,restore,giveShield} from '../server/impact.ts'

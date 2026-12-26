@@ -9,6 +9,7 @@ import {audio} from './audio.ts'
 import {landscape} from './field.ts'
 import {hud} from './hud.ts'
 const testing=location.search.includes('qa=1')
+if(typeof globalThis.history!=='undefined'&&location.hash?.startsWith('#invite='))globalThis.history.replaceState(null,'',location.pathname+location.search)
 import {inventory} from './inventory.ts'
 import {shop,forge} from './shops.ts'
 import {quest,training} from './growth.ts'

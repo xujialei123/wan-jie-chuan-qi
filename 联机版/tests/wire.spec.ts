@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {Battle} from '../server/battle.ts'
 import {Reader,Writer} from '../shared/wire.ts'
 import type {BattleFrame} from '../shared/protocol.ts'

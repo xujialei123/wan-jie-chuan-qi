@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import {mkdtempSync,rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
-import {Store} from "../server/store.ts"
+import {Store} from "./storage.ts"
 import {add,gkey} from "../shared/model.ts"
 const dir=mkdtempSync(join(tmpdir(),"wj-regress-")),file=join(dir,"test.db")
 try{
@@ -32,7 +32,7 @@ try{
  assert.equal(restored.mail.herb,13);assert.equal(restored.prefs.pickup,'manual')
  assert.equal(restored.bag[gkey(2,2,1)],2)
  assert.equal(restored.equipped[0],p.equipped[0])
- assert.equal(s.get('PRAGMA integrity_check')?.integrity_check,'ok')
+ assert.equal(s.integrity(),true)
  s.close()
  console.log('PASS SQL: device pairing, ownership, 4 slots, Unicode, duplicate op, stale writes, rollback, restart & orphan recovery')
 }finally{rmSync(dir,{recursive:true,force:true})}

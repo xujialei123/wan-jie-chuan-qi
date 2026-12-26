@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import {WebSocket} from 'ws'
 import {Reader} from '../shared/wire.ts'
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {Hub} from '../server/hub.ts'
 import {network} from '../server/net.ts'
 import type {Data} from '../server/economy.ts'

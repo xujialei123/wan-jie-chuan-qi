@@ -7,17 +7,17 @@ import {RuleError} from '../shared/model.ts'
 import {version} from '../shared/protocol.ts'
 import {Writer} from '../shared/wire.ts'
 import {isIPv4} from 'node:net'
-function identity(req:IncomingMessage){
- return req.headers.cookie?.match(/(?:^|;\s*)wj_device=([0-9a-zA-Z_-]{43})(?:;|$)/)?.[1]||''
-}
+import {Access,identity,setIdentity,clientIP} from './access.ts'
 export function localIp(host:string){
  return isIPv4(host)&&/^(127\.0\.0\.1$|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
 }
 // Only bind one local adapter. The game has no public file browser or remote administration endpoint.
-export function network(hub:Hub,host:string,port:number,web:string,mask="255.255.255.0"){
+export function network(hub:Hub,host:string,port:number,web:string,mask="255.255.255.0",access?:Access){
  if(!localIp(host))throw Error("请选择本机局域网 IPv4 或 127.0.0.1")
+ if(access&&host!=='127.0.0.1')throw Error('公网游戏服务必须只绑定本机回环接口')
  let authority=host+':'+port
  const approved=(req:IncomingMessage)=>{
+  if(access)return access.trusted(req)||(req.socket.remoteAddress==='127.0.0.1'&&req.headers.host===authority&&req.url==='/health'&&!req.headers['x-forwarded-proto'])
   const ip=req.socket.remoteAddress||''
   if(req.headers.host!==authority||!isIPv4(ip))return false
   if(host==='127.0.0.1')return ip===host
@@ -26,32 +26,34 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
  }
  const cached=new Map<string,Buffer>()
  // Freeze the HTML and browser bundle for a given running server. Local rebuilds must not mix two protocol versions.
- for(const a of ['index.html','play.js'])if(existsSync(join(web,a)))cached.set(a,readFileSync(join(web,a)))
+ for(const a of ['index.html','play.js','admit.html','admit.js'])if(existsSync(join(web,a)))cached.set(a,readFileSync(join(web,a)))
  const mime:Record<string,string>={html:'text/html; charset=utf-8',js:'application/javascript; charset=utf-8',wav:'audio/wav',mp3:'audio/mpeg',webp:'image/webp',jpg:'image/jpeg',png:'image/png',woff2:'font/woff2'}
  const app=createServer((req,res)=>{
   res.setHeader("X-Content-Type-Options","nosniff")
   res.setHeader("X-Frame-Options","DENY")
   res.setHeader("Referrer-Policy","no-referrer")
-  res.setHeader("Content-Security-Policy","default-src 'self'; connect-src 'self' ws://"+authority+"; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+  res.setHeader("Content-Security-Policy","default-src 'self'; connect-src 'self' "+(access?'wss://'+access.authority:'ws://'+authority)+"; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-ancestors 'none'; base-uri 'none'")
   if(!approved(req)){res.writeHead(403);res.end();return}
+  if(access&&req.url==='/api/admit'){void access.admit(req,res,hub.db);return}
   if(!['GET','HEAD'].includes(req.method||'')){res.writeHead(405);res.end();return}
   const path=(req.url||'/').split('?')[0]
   if(path==='/health'){
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
    res.end(JSON.stringify({version,online:[...hub.online.values()].filter(x=>x.link).length,active:hub.occupied}));return
   }
-  const main=path==='/'||path==='/index.html'
-  if(!main&&path!=='/play.js'&&!/^\/(art|audio)\/[a-zA-Z0-9_-]+\.(wav|mp3|webp|woff2|png|jpg)$/.test(path)){
+  const main=path==='/'||path==='/play'||path==='/index.html'
+  if(!main&&path!=='/play.js'&&!(access&&path==='/admit.js')&&!/^\/(art|audio)\/[a-zA-Z0-9_-]+\.(wav|mp3|webp|woff2|png|jpg)$/.test(path)){
    res.writeHead(404);res.end();return
   }
-  const filename=main?'index.html':path.slice(1)
+  let filename=main?'index.html':path.slice(1)
   try{
-   if(main&&req.method==='GET'){
-    const {key}=hub.db.login(identity(req))
-    res.setHeader("Set-Cookie",'wj_device='+key+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
+   if(main&&access){
+    if(!hub.db.admitted(identity(req,true)))filename='admit.html'
+   }else if(main&&req.method==='GET'){
+    setIdentity(res,hub.db.login(identity(req,false)).key,false)
    }
    const data=cached.get(filename)||readFileSync(join(web,filename))
-   if(!main&&path!=='/play.js')cached.set(filename,data)
+   if(!main&&path!=='/play.js'&&!(access&&path==='/admit.js'))cached.set(filename,data)
    const headers:Record<string,string|number>={'Content-Type':mime[filename.split('.').pop()!],
     'Cache-Control':main||path==='/play.js'?'no-store':'private, max-age=3600','Content-Length':data.length}
    if(req.headers.range&&(filename.endsWith('.wav')||filename.endsWith('.mp3'))){
@@ -69,8 +71,9 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
  const wss=new WebSocketServer({noServer:true,maxPayload:8192,perMessageDeflate:false})
  app.on('upgrade',(req,socket,head)=>{
   const origin=req.headers.origin
-  if(!approved(req)||req.url!=='/game'||origin!=='http://'+authority||wss.clients.size>=64){socket.destroy();return}
-  const key=identity(req),aid=hub.db.device(key)
+  if(!approved(req)||req.url!=='/game'||origin!==(access?.origin||'http://'+authority)||wss.clients.size>=64){socket.destroy();return}
+  if(access&&!access.rate.allow('connect:'+clientIP(req),120)){socket.destroy();return}
+  const key=identity(req,!!access),aid=access?hub.db.admitted(key):hub.db.device(key)
   if(!aid){socket.destroy();return}
   wss.handleUpgrade(req,socket,head,ws=>{
    const writer=new Writer()

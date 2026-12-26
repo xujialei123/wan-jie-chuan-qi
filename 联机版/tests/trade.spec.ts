@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {newDeal,propose,lockDeal,confirm,sellOrder,buyOrder,cancelOrder,expire,listMarket} from '../server/trade.ts'
 import {gkey} from '../shared/model.ts'
 const s=new Store(':memory:'),[a,b,c]=["秦风","楚云","谢青"].map(n=>s.create(s.login('').aid,n,0).id)

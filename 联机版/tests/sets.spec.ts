@@ -1,4 +1,4 @@
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {Battle} from '../server/battle.ts'
 import {Player,Mob} from '../server/actors.ts'
 import {change} from '../server/economy.ts'

@@ -1,4 +1,4 @@
-import {Store} from '../server/store.ts'
+import {Store} from './storage.ts'
 import {network} from '../server/net.ts'
 import {Hub} from '../server/hub.ts'
 import {mkdtempSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
@@ -54,7 +54,7 @@ async function run(){
     Object.assign(room.players.get(v.id)!,{x:e.x+104*Math.cos(theta),y:e.y+104*Math.sin(theta),lock:e.id})
    }
   }
-  delay.enable();const start=performance.now()
+  delay.enable();const start=performance.now(),startupLag=h.lagged
   for(let k=0;k<(world?160:110);k++){
    users.forEach((u,i)=>{
     const p=u.frame!.actors.find(x=>x.id===u.id)
@@ -68,13 +68,13 @@ async function run(){
   const elapsed=(performance.now()-start)/1000;delay.disable()
   const ticks=users.map(v=>v.packets/elapsed)
   const stats={clients:n,rooms:h.rooms.size,seconds:+elapsed.toFixed(2),perClientMinFPS:+Math.min(...ticks).toFixed(2),perClientMeanFPS:+(ticks.reduce((a,b)=>a+b)/n).toFixed(2),
-    KiBpsPerClient:+(users.reduce((a,b)=>a+b.rx,0)/n/elapsed/1024).toFixed(2),loopP99ms:+(delay.percentile(99)/1e6).toFixed(2),lagOver200ms:h.lagged,errors:errors.length,
+    KiBpsPerClient:+(users.reduce((a,b)=>a+b.rx,0)/n/elapsed/1024).toFixed(2),loopP99ms:+(delay.percentile(99)/1e6).toFixed(2),lagOver200ms:h.lagged,startupLag,combatLag:h.lagged-startupLag,errors:errors.length,
     savedKills:db.get("SELECT count(*) n FROM journal WHERE label='击败'")!.n}
   console.log(stats)
   assert.ok(stats.perClientMinFPS>=15)
   assert.ok(stats.savedKills>0);assert.equal(errors.length,0)
-  assert.equal(db.get('PRAGMA integrity_check')?.integrity_check,'ok')
-  assert.equal(db.all('PRAGMA foreign_key_check').length,0)
+  assert.equal(db.integrity(),true)
+  assert.ok(db.available)
   mkdirSync('验证',{recursive:true})
   if(world){
    assert.equal(db.get('SELECT COUNT(*) n FROM myth_kills WHERE zone=2')!.n,1)
