@@ -1,11 +1,12 @@
 import {runtime} from './platform.ts'
 import {c,canvas,now,reclaim,begin,finish,fit,reset,load,loginArt,ready,failed,bar,backdrop,text,popup,cream,red,gold} from './art.ts'
-import {s,beginNetwork,getTime,stop,typing} from './state.ts'
-import {entrance,loading,confirmation} from './entrance.ts'
-import {town,scenes} from './town.ts'
+import {s,beginNetwork,getTime,stop,typing,lessonFrame} from './state.ts'
+import {entrance,loading,confirmation,school} from './entrance.ts'
+import {town} from './town.ts'
 import {movement,setup} from './input.ts'
 import {version} from '../shared/protocol.ts'
 
+import {transit} from './stream.ts'
 import {audio} from './audio.ts'
 import {landscape} from './field.ts'
 import {hud} from './hud.ts'
@@ -29,7 +30,9 @@ import {hunt,pkHistory,exposure} from './contest.ts'
 import {riftMenu} from './rift.ts'
 import {setHall} from './regalia.ts'
 function scene(){
- if(!s.p){if(!runtime.mobile||s.hello)entrance()}
+ if(!s.hello||s.mismatch||ready()!==loginArt.length||failed()){loading();return}
+ if(s.p&&transit())return
+ if(!s.p){if(s.schooling)school();else if(!runtime.mobile||s.hello)entrance()}
  else if(s.frame){landscape();hud()}
  else town()
  if(s.p&&s.page==='bag')inventory()
@@ -59,7 +62,6 @@ function scene(){
  if(s.p&&s.page==='exposure')exposure()
  if(s.p&&s.page==='rift')riftMenu()
  if(s.p&&s.page==='sets')setHall()
- if(!s.hello||s.mismatch||ready()!==loginArt.length||failed())loading()
  if(s.p)pending()
  if(s.alert)confirmation()
  s.notes=s.notes.filter(a=>now-a.at<2.8)
@@ -77,7 +79,7 @@ function scene(){
 }
 function draw(){
  const t=getTime()
- begin(t);movement();scene();finish()
+ begin(t);movement();if(s.practice)lessonFrame(t);scene();finish()
  if(testing)canvas.dataset.scene=JSON.stringify({page:s.page,id:s.id,room:s.frame?.mode||'',loc:s.location,
   ready:s.hello,lock:s.frame?.danger?.lock,name:s.p?.name,players:s.town.length,notice:s.notes.map(m=>m.text),version})
  runtime.frame(draw)
@@ -85,5 +87,5 @@ function draw(){
 const resize=()=>{const {w,h}=runtime.size();portrait=h>w;fit(s.p?.prefs.hd)}
 runtime.resize(resize)
 runtime.memory(()=>reclaim(true))
-for(const v of [...loginArt,scenes[0]])load(v)
+for(const v of loginArt)load(v)
 resize();audio();setup();beginNetwork();runtime.frame(draw)

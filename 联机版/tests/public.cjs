@@ -85,6 +85,27 @@ async function run(){
    const town=async n=>page.waitForFunction(([name,n])=>{const a=JSON.parse(document.querySelector('canvas')?.dataset.scene||'{}');return a.players===n&&a.name===name},[name,n],{timeout:9500})
    return {page,town,tap,load,shot}
   }
+  // Simulate the already-tested private edge for a guest on a browser without a client certificate.
+  const ticket=crypto.randomBytes(32).toString('base64url')
+  async function guest(){
+   const ctx=await b.newContext({ignoreHTTPSErrors:true,extraHTTPHeaders:{'x-wj-seat':ticket},viewport:{width:1366,height:768}})
+   const p=await ctx.newPage()
+   p.on('pageerror',err=>errors.push(String(err)))
+   await p.goto(origin+'/play')
+   assert.equal(await p.getByLabel('测试邀请码').isVisible(),false)
+   assert.ok(!(await p.content()).includes(ticket))
+   await p.getByRole('button',{name:'进入万界'}).click()
+   return p
+  }
+  const guestPage=await guest()
+  await guestPage.waitForSelector('canvas')
+  await guestPage.goto(origin+'/play?qa=1')
+  await guestPage.waitForFunction(()=>JSON.parse(document.querySelector('canvas')?.dataset.scene||'{}').ready)
+  const reused=await guest()
+  await reused.getByText('此链接已在其他浏览器激活',{exact:false}).waitFor()
+  await reused.context().close()
+  await guestPage.context().close()
+  console.log('PASS isolated per-browser invitation: activated once, reconnect, reuse refused')
   const a=await seat(false);await a.town(1)
   const z=await seat(true);await Promise.all([a.town(2),z.town(2)])
   await z.shot('131-云津同屏')

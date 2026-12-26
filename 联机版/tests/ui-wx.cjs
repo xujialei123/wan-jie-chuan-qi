@@ -3,6 +3,7 @@ const {WebSocket}=require('ws')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {build}=require('../wechat/build.cjs')
 function harness(){
+ Object.defineProperty(window,'matchMedia',{value:undefined})
  const handlers={},tasks=new Map()
  let id=0
  const win=()=>({windowWidth:innerWidth,windowHeight:innerHeight,pixelRatio:devicePixelRatio,safeArea:{left:44,top:0,bottom:innerHeight-16,right:innerWidth-44}})
@@ -107,13 +108,25 @@ module.exports=async({a,hub,db,base,wait,until,assert,errors})=>{
  const tap=async(label,answer)=>{
   const [x,y]=await point(label)
   if(answer!==undefined)await page.evaluate(a=>wxProbe.answers.push(a),answer)
-  await page.touchscreen.tap(x,y);await wait(150)
+  await page.touchscreen.tap(x,y)
+  await Promise.all([wait(130),page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>r(true))))])
  }
  const shot=async n=>{await wait(350);await page.screenshot({path:'验证/'+n+'.jpg',quality:94})}
  try{
   await page.goto(launch)
   await point('输入邀请码');await shot('132-微信受邀首屏')
   assert.equal((await read()).probe.requests,0)
+  await tap('离线演武');await tap('试招·御灵师');await tap('悬潮宫  ·  远古蛟龙')
+  await shot('137-演武选择')
+  await tap('开始练习');await point('闪避')
+  await tap('闪避');await shot('138-演武御灵')
+  await tap('暂停');await tap('重选职业');await point('取消');await tap('重选职业');await point('退出演武')
+  await tap('试招·玄枪卫');await tap('归羽台  ·  穷奇');await tap('开始练习')
+  await tap('设置');await tap('画面与声音');await tap('关闭')
+  await tap('包裹');await tap('关闭');await tap('暂停');await tap('重选职业');await point('取消');await tap('重选职业');await point('退出演武')
+  await tap('退出演武')
+  assert.equal((await read()).probe.requests,0)
+  assert.equal(hub.online.size,0)
   await tap('输入邀请码');await point('输入邀请码')
   await tap('输入邀请码','wrong0123456789');await point('输入邀请码')
   await tap('输入邀请码','abcdefgh12345678')

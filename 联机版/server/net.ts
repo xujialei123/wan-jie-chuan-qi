@@ -7,7 +7,7 @@ import {RuleError} from '../shared/model.ts'
 import {version} from '../shared/protocol.ts'
 import {Writer} from '../shared/wire.ts'
 import {isIPv4} from 'node:net'
-import {Access,identity,setIdentity,clientIP} from './access.ts'
+import {Access,identity,setIdentity,clientIP,visitorSeat} from './access.ts'
 import {Wechat,bearer} from './wechat.ts'
 export function localIp(host:string){
  return isIPv4(host)&&/^(127\.0\.0\.1$|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
@@ -55,10 +55,11 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
    }else if(main&&req.method==='GET'){
     setIdentity(res,hub.db.login(identity(req,false)).key,false)
    }
-   const data=cached.get(filename)||readFileSync(join(web,filename))
+   const raw=cached.get(filename)||readFileSync(join(web,filename))
+   const data=filename==='admit.html'&&visitorSeat(req)?Buffer.from(raw.toString().replace('<main class="gate">','<main class="gate" data-guest="1">')):raw
    if(!main&&path!=='/play.js'&&!(access&&path==='/admit.js'))cached.set(filename,data)
    const headers:Record<string,string|number>={'Content-Type':mime[filename.split('.').pop()!],
-    'Cache-Control':main||path==='/play.js'?'no-store':'private, max-age=3600','Content-Length':data.length}
+    'Cache-Control':main||path==='/play.js'||path==='/admit.js'?'no-store':/\?v=[0-9a-f]{16}$/.test(req.url||'')?'private, max-age=2592000, immutable':'private, max-age=3600','Content-Length':data.length}
    if(req.headers.range&&(filename.endsWith('.wav')||filename.endsWith('.mp3'))){
     const parts=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range)
     if(parts){

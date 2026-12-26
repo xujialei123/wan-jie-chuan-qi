@@ -8,6 +8,7 @@ export type GameSocket={
 }
 export type Stage={w:number,h:number,dpr:number,x:number,y:number,width:number,height:number}
 export type Runtime={
+ practice?:(job:number,zone:number,prefs?:import('../shared/model.ts').Prefs)=>import('../shared/combat/practice.ts').Practice
  canvas:HTMLCanvasElement
  mobile:boolean
  qa:boolean
@@ -19,6 +20,7 @@ export type Runtime={
  edit:(title:string,initial:string,max:number,go:(v:string)=>void,numeric:boolean)=>void
  cancel:()=>void
  typing:()=>boolean
+ keyHints:()=>boolean
  now:()=>number
  hidden:()=>boolean
  nonce:()=>string

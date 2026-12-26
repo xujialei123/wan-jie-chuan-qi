@@ -1,3 +1,4 @@
+import {travel} from './stream.ts'
 import {c,now,image,text,btn,icon,hit,box,bar,tile,overlay,fade,gold,cream,pale,red,jade,light,rule,words,gem,oval,popup,path,pi} from './art.ts'
 import {s,send,ask,open} from './state.ts'
 import {bust,deity} from './sprites.ts'
@@ -78,7 +79,7 @@ export function riftMenu(){
   words('伤害、承伤、替队友疗伤、护盾实际吸收和破解机关都算战功。光抢最后一击无法保证获奖。',left,515,483,19,pale,3)
  }
  btn(left,589,491,64,!ready?'2 级后开放':full?'战场已满':'进入'+n.name,()=>{
-  ask('进入 '+n.name,riskMessage(true),'接受风险',()=>send('rift',{zone:i,accept:true}))
+  ask('进入 '+n.name,riskMessage(true),'接受风险',()=>travel('rift',{zone:i,accept:true}))
  },ready&&!full?'danger':'dim',25)
 }
 

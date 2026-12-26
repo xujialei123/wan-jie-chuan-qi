@@ -1,3 +1,4 @@
+import {travel} from './stream.ts'
 import {s,send,ask,open,close,press,tell} from './state.ts'
 import {c,now,image,box,bar,gem,fade,text,hit,overlay,btn,icon,rule,words,light,popup,tile,cream,pale,gold,red,jade} from './art.ts'
 import {debt,exposed,amountAtRisk,risk,nameState,justice,nameColor} from '../shared/outlaw.ts'
@@ -40,7 +41,7 @@ export function hunt(){
  text(wait?'首领再临 '+clock(wait):'首领现身',627,553,18,wait?pale:jade,'right')
  if(!local)btn(90,585,545,65,'前往'+cities[i],()=>send('travel',{zone:i}),'on',25)
  else btn(90,585,545,65,ready?'进入争夺区':'2 级后开放',()=>{
-  ask('确认进入 '+land.name,riskMessage(false),'接受风险',()=>send('hunt',{zone:i,accept:true}))
+  ask('确认进入 '+land.name,riskMessage(false),'接受风险',()=>travel('hunt',{zone:i,accept:true}))
  },ready?'danger':'dim',25)
  text('当前名色',709,184,22,gold,'left',true)
  text(nameState(crime)+'  ·  恶值 '+crime,1175,184,25,nameColor(crime),'right',true)

@@ -8,8 +8,8 @@ import type { Store } from './store.ts'
 export const chance=()=>randomInt(0x1000000)/0x1000000
 export type Drop=Pt&{uid:string,sku:string,qty:number}
 export type Prize={sku:string,qty:number}
-export type Grade='regular'|'elite'|'boss'
-export const grade=(i:number):Grade=>[7,11,12,13,14,15,16,17].includes(i)?'boss':[5,6,10].includes(i)?'elite':'regular'
+import {grade} from '../shared/combat/grades.ts'
+export {grade,type Grade} from '../shared/combat/grades.ts'
 export function loot(i:number,hard:number,random=chance,free=false){
  const g=grade(i),prizes:Prize[]=[],d=roll(i,random,free)
  if(d.gold)prizes.push({sku:"jade",qty:d.gold*(1+hard)})

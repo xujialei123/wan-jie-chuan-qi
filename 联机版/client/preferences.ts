@@ -1,3 +1,4 @@
+import {runtime} from './platform.ts'
 import {s,send,person,open,stop,close,ask,tell,pref} from './state.ts'
 import {text,btn,icon,hit,box,bar,tile,overlay,pager,fade,gold,cream,pale,muted,red,jade,light,drawIcon,rule,words,gem,now} from './art.ts'
 import {tabs,lineV,money,stepper,section,scroll,detail,available,costLine,clock,statusLabel} from './common.ts'
@@ -19,7 +20,7 @@ function pickup(p:Prefs){
  text('只影响自动拾取，灵石始终自动收入。手选和一键没有品质限制。',258,499,20,pale,'left')
  text('掉落标签',94,581,25,gold,'left',true)
  btn(258,552,197,58,p.labels?'显示名称':'仅图标',()=>pref({labels:!p.labels}),p.labels?'on':'plain')
- text('超重捡不到的物品留在地面，回城后请去驿站取回。',484,581,20,cream,'left',false,680)
+ text(s.practice?'离线物品只在本次练习期间有效。':'超重捡不到的物品留在地面，回城后请去驿站取回。',484,581,20,cream,'left',false,680)
 }
 function qualitySettings(p:Prefs){
  const opts:[string,'hd'|'fx'|'music'|'ambience',string][]=[
@@ -44,7 +45,7 @@ function qualitySettings(p:Prefs){
  slider('volume','总音量',479)
  slider('musicVolume','音乐音量',576)
  if(s.p!.counts.wisp)btn(95,611,218,49,p.aura?'流萤外观  开':'流萤外观  关',()=>pref({aura:!p.aura}),p.aura?'on':'plain',20)
- text('声音设置随角色保存，切到后台会暂停播放。',640,642,18,pale)
+ text(s.practice?'演武设置仅在本次体验期间保留。':'声音设置随角色保存，切到后台会暂停播放。',640,642,18,pale)
 }
 const guidance=[
  [65,'移动与背包','城镇点地面走动。左下拖动或按 WASD 移动，B 打开包裹。负重达到 85% 时移速下降。'],
@@ -80,6 +81,7 @@ function account(){
 export function backHome(){
  const f=s.frame;if(!f)return
  if(f.outcome)return send('home')
+ if(s.practice)return ask('结束本次演武','练习物品将在离开后清空。','重选职业',()=>send('home'))
  if(f.danger?.lock&&s.hero?.hp)return tell('仍在交战，'+f.danger.lock+' 秒后可回城')
  if(f.danger)return ask('撤出争夺区','返回安全区，战斗状态结束。\n未拾取的个人战利品由驿站代收。','确认撤出',()=>send('home'))
  if(f.mode==='war'||f.mode==='duel')return ask('退出竞技','主动撤离按负场记录，无法再次加入本局。\n不会扣除装备或灵石。','确认撤离',()=>send('home'))
@@ -87,9 +89,9 @@ export function backHome(){
  ask('返回城镇',line+'\n留在地上的个人掉落由驿站代收。','返回城镇',()=>send('home'))
 }
 export function settings(){
- overlay('游 戏 设 置',close,'局域网  ·  '+(s.delay||'< 1')+' ms     '+(s.frame&&!s.paused?'战斗仍在继续':'版本 '+version))
- if(s.frame)btn(906,55,180,57,'返回城镇',backHome,'danger')
- tabs(['物品拾取','画面与声音','操作指南','我的角色'],92,149,1091)
+ overlay('游 戏 设 置',close,s.practice?'离线演武  ·  本次体验':runtime.accountLabel+'  ·  '+(s.delay||'< 1')+' ms     '+(s.frame&&!s.paused?'战斗仍在继续':'版本 '+version))
+ if(s.frame)btn(906,55,180,57,s.practice?'结束演武':'返回城镇',backHome,'danger')
+ tabs(s.practice?['物品拾取','画面与声音','操作指南']:['物品拾取','画面与声音','操作指南','我的角色'],92,149,1091)
  const p=s.p!.prefs
  if(!s.tab)pickup(p)
  if(s.tab===1)qualitySettings(p)

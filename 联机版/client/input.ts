@@ -2,6 +2,8 @@ import {runtime} from './platform.ts'
 import {rawPoint,find,hit,oval,path,now} from './art.ts'
 import {s,send,press,open,stop,close,typing,cancelInput,ask,tell} from './state.ts'
 import {gatherNearest} from './atlas.ts'
+import {blocked} from './stream.ts'
+import {ready,loginArt} from './art.ts'
 import {proceed} from './entrance.ts'
 import {unit} from '../shared/ground.ts'
 
@@ -42,7 +44,7 @@ export function setup(){
  })
  runtime.keys(false,e=>{
   if(typing()){if(e.code==='Escape')cancelInput();return}
-  if(e.altKey||e.ctrlKey||e.metaKey||!s.connected)return
+  if(e.altKey||e.ctrlKey||e.metaKey||!s.connected||blocked()||ready()!==loginArt.length)return
   if(e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
   if(e.repeat)return
   if(s.alert){
@@ -87,7 +89,7 @@ export function setup(){
  runtime.visibility(()=>{if(runtime.hidden())blur()})
 }
 export function movement(){
- if(!s.id||s.busy||s.paused||s.frame?.outcome)return
+ if(!s.id||blocked()||s.busy||s.paused||s.frame?.outcome)return
  const has=(a:string,b:string)=>Number(s.keys.has(a)||s.keys.has(b))
  const j=s.stick
  let x=has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')

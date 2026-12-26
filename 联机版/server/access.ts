@@ -41,6 +41,11 @@ export function identity(req:IncomingMessage,secure:boolean){
 export function setIdentity(res:ServerResponse,key:string,secure:boolean){
  res.setHeader('Set-Cookie',(secure?'__Host-':'')+'wj_device='+key+'; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000'+(secure?'; Secure':''))
 }
+// The loopback edge strips incoming X-WJ-Seat and sets it only for a current private browser invitation.
+export function visitorSeat(req:IncomingMessage){
+ const token=req.headers['x-wj-seat']
+ return typeof token==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(token)?digest('browser-entry:'+token):''
+}
 export class Access{
  readonly origin:string
  readonly authority:string
@@ -68,11 +73,19 @@ export class Access{
   if(req.method!=='POST'||req.headers.origin!==this.origin){json(res,403,{error:'请从游戏入口重新进入'});return}
   if(!this.rate.allow('invite:'+clientIP(req),12)){json(res,429,{error:'请稍后再试'});return}
   try{
-   const {code}=await readJson(req)
+   const {code,guest}=await readJson(req)
    const current=identity(req,true)
    if(!db.admitted(current)){
-    const session=this.enroll(db,code)
-    setIdentity(res,session.key,true)
+    const ticket=visitorSeat(req)
+    if(guest===true)check(ticket,'该邀请已过期，请重新打开专属链接')
+    if(ticket){
+     check(guest===true,'请使用自己的专属链接')
+     const session=db.tx(()=>{
+      check(!db.get('SELECT device FROM admissions WHERE source=?',ticket),'此链接已在其他浏览器激活，请回到首次使用的浏览器')
+      return db.admitDevice(ticket,1)
+     })
+     setIdentity(res,session.key,true)
+    }else setIdentity(res,this.enroll(db,code).key,true)
    }
    json(res,200,{ok:true})
   }catch(e){json(res,400,{error:e instanceof RuleError?e.message:'请求未完成'})}

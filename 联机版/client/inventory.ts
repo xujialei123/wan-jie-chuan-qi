@@ -64,7 +64,7 @@ function itemPanel(t:Thing,n:number){
    const old=p.equipped[t.gear.slot]
    text(old?'已装备  '+describe(old).name:'该部位尚未穿戴',x,458,22,gold,'left')
   }
-  words('战斗中可查看物品，回城后再更换装备或整理仓库。',x,568,w,21,pale)
+  words(s.practice?'离线演武中的物品只供练习，离开后清空。':'战斗中可查看物品，回城后再更换装备或整理仓库。',x,568,w,21,pale)
   return
  }
  const act=(a:string)=>item(a,{k,n:s.qty})

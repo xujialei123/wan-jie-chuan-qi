@@ -1,3 +1,4 @@
+import {travel} from './stream.ts'
 import {s,send,person,open,stop,close,ask,tell,pref} from './state.ts'
 import {c,now,image,text,btn,icon,hit,box,bar,tile,overlay,pager,fade,gold,cream,pale,muted,red,jade,light,drawIcon,rule,words,gem,oval} from './art.ts'
 import {tabs,lineV,money,stepper,section,scroll,detail,available,costLine,clock,statusLabel} from './common.ts'
@@ -48,6 +49,6 @@ export function trials(){
    if(leader)hit(801,y,377,59,'邀请道友',()=>open('people'))
   }
  }
- if(!leader)btn(805,563,372,77,ready?'取消准备':'准备',()=>send('party',{act:'ready'}),ready?'on':'hot',26)
- else btn(805,563,372,77,can?p?'带队启程':'进入秘境':'等候队员准备',()=>send('start',{zone:z,hard:h}),can?'hot':'dim',27)
+ if(!leader)btn(805,563,372,77,ready?'取消准备':'准备',()=>ready?send('party',{act:'ready'}):travel('party',{zone:z,act:'ready'}),ready?'on':'hot',26)
+ else btn(805,563,372,77,can?p?'带队启程':'进入秘境':'等候队员准备',()=>travel('start',{zone:z,hard:h}),can?'hot':'dim',27)
 }

@@ -1,3 +1,4 @@
+import {runtime} from './platform.ts'
 import {c,now,pi,oval,light,gem,path,text,fade,rect,box,cream,gold,red,jade,pale,hit,bar,image,left,top,scale,popup,motes,orb,btn,icon,backdrop,plate,reset,rule,tile} from './art.ts'
 import {riteHud} from './rift.ts'
 import {rifts} from '../shared/rifts.ts'
@@ -38,7 +39,7 @@ function button(p:Entity,i:number){
  }
  fade(x-r-10,y+r*.49,r*2+20,32,['#06142000','#04141ff1','#04141ff1','#06142000'])
  text(n,x,y+r*.49+15,20,cream,'center',true,r*2+7)
- if(!matchMedia('(pointer:coarse)').matches){
+ if(runtime.keyHints()){
   const sx=x+r*.75,sy=y-r*.71
   box(sx-20,sy-13,40,26,'#061923e8','#ab905e',5)
   text(key,sx,sy,15,gold)
@@ -137,7 +138,7 @@ function paused(){
  rule(394,225,484)
  btn(450,269,380,72,'继续战斗',()=>send('pause',{on:false}),'hot',25)
  btn(450,366,380,72,'设置与指南',()=>open('settings'))
- btn(450,463,380,72,'返回城镇',backHome)
+ btn(450,463,380,72,s.practice?'重选职业':'返回城镇',backHome)
 }
 function result(f:BattleFrame){
  if(now-s.endAt<1.3)return
@@ -155,6 +156,12 @@ function result(f:BattleFrame){
   if(a.id===s.id)fade(156,y-20,968,40,['#4a978100','#4a978153','#4a978100'])
   ;[a.name,a.damage,a.healed,a.aided??'—',a.guarded??'—',a.absorbed,a.rescues,a.slain].forEach((v,j)=>text(v,x[j],y,21,a.id===s.id?jade:cream,'center',j===0,j?89:211))
  })
+ if(s.practice){
+  text('演武结束，临时物品不会带进联机服',640,449,23,jade)
+  text(areas[f.zone].tip,640,498,20,pale)
+  btn(475,563,330,68,'重选职业',backHome,'hot')
+  return
+ }
  const n=f.drops.length
  if(n){
   text('地上还剩 '+n+' 份战利品，回城后可在驿站补领。',635,463,20,pale)
@@ -168,6 +175,7 @@ export function hud(){
  const f=s.frame!,p=s.hero
  if(!p)return
  topRow(f,p)
+ if(s.practice)text('离线演武',124,125,18,jade)
  if(f.outcome){result(f);return}
  if(f.paused){paused();return}
  if(p.hp){

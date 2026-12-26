@@ -31,7 +31,11 @@ export function full(job:number,x:number,bottom:number,h:number){
  const i=job
  const [sx,w]=[[0,1024],[0,540],[550,551],[1116,556],[0,559],[561,539],[1103,569]][i]
  const im=picture(i>=4?'ascended':i?'team':'main')
- if(!im)return
+ if(!im){
+  const inset=Math.min(154,h*.22)
+  portrait(job,x,bottom-h*.56,inset,true)
+  return
+ }
  const width=w*h/im.height
  c.drawImage(im,sx,0,w,im.height,x-width/2,bottom-h,width,h)
 }
@@ -53,7 +57,8 @@ const grids:Record<Sheet,number[][]>={
  deep:[[0,480,959,1440],[0,460,960]],
 }
 export function sprite(key:Sheet,i:number,x:number,y:number,w:number,face=-1){
- const im=picture(key);if(!im)return
+ const im=picture(key)||(key==='ready'?picture('idle'):key==='citizens'?picture('locals'):undefined)
+ if(!im)return false
  const [xs,ys]=grids[key],col=i%3,row=Math.floor(i/3)
  let a=xs[col],b=ys[row],sw=xs[col+1]-a,sh=ys[row+1]-b
  if(key==='ascendMotion'){
@@ -97,7 +102,7 @@ export function sprite(key:Sheet,i:number,x:number,y:number,w:number,face=-1){
   for(const [x0,y0] of [[edge,390],...contour,[edge,794]])c.lineTo((x0-a)*w/sw-w/2,(y0-b-sh)*w/sw)
   c.closePath();c.clip()
  }
- c.drawImage(im,a*m,b*m,sw*m,sh*m,-w/2,-w*sh/sw,w,w*sh/sw);c.restore()
+ c.drawImage(im,a*m,b*m,sw*m,sh*m,-w/2,-w*sh/sw,w,w*sh/sw);c.restore();return true
 }
 function swarm(t:number,near:boolean){
  for(let i=0;i<5;i++){
@@ -116,18 +121,21 @@ export function adventurer(p:SocialPose,x:number,y:number,size=1,t=now){
  const stride=Math.sin(t*15+p.id),lift=p.air?Math.sin(p.air/.38*pi)*53:0
  const down=p.hp===0||p.stun,casting=p.wind||p.pose
  const job=p.job
+ const pose=(sheet:Sheet,i:number,y:number,w:number)=>{
+  if(!sprite(sheet,i,0,y,w,p.face))sprite('ready',job,0,5,121,p.face)
+ }
  c.save();c.translate(x,y-lift-(p.moving?Math.abs(stride)*6:Math.sin(t*2.7+p.id)*1.3));c.scale(size,size)
  if(p.aura&&!down)swarm(t,false)
  if(!down&&!p.dash&&!casting&&!p.moving){
   sprite('ready',job,0,5,121,p.face)
  }else if(p.moving&&!down&&!p.dash&&!casting&&stride>.67){
-  sprite('ascendMotion',job,0,8,134,p.face)
+  pose('ascendMotion',job,8,134)
  }else if(!job){
   const n=down?8:p.dash?7:p.wind?p.skill===2?6:3:p.pose?p.pose>.12?4:5:p.moving?stride>0?1:2:0
-  sprite('hero',n,0,8,n?130:123,p.face)
+  pose('hero',n,8,n?130:123)
  }else if(down||p.dash||(p.moving&&!casting&&stride>0)){
-  sprite(job>3?'legacyStep':'steps',((job-1)%3)*3+(down?2:p.dash?1:0),0,8,124,p.face)
- }else sprite(job>3?'legacyCast':'casts',((job-1)%3)*3+(casting?p.skill?2:1:0),0,8,128,p.face)
+  pose(job>3?'legacyStep':'steps',((job-1)%3)*3+(down?2:p.dash?1:0),8,124)
+ }else pose(job>3?'legacyCast':'casts',((job-1)%3)*3+(casting?p.skill?2:1:0),8,128)
  if(p.aura&&!down)swarm(t,true)
  c.restore()
 }
@@ -165,9 +173,9 @@ export function monster(i:number,x:number,y:number,w=mobWidth(i),face=-1,act=0){
  else if(i>=12)sprite('guardians',(i-12)*3+(act===3?2:act?1:0),x,y,w,face)
  else if(i===-3)sprite('props',5,x,y,w)
  else if(i===-2)sprite('units',0,x,y,w,face)
- else if(i===-4)sprite(act?'ascendMotion':'ready',8,x,y,w*.87,face)
+ else if(i===-4){if(!act||!sprite('ascendMotion',8,x,y,w*.87,face))sprite('ready',8,x,y,w*.87,face)}
  else if(i===7&&act)sprite('props',act===3?2:act===2?0:1,x,y,w,face)
  else if(i===11)sprite('deep',act===3?2:act?1:0,x,y,w,face)
  else if(i>=8&&i<11)sprite('deep',i-5,x,y,w,face)
- else sprite(act?'atk':'units',i+1,x,y,w,face)
+ else if(!sprite(act?'atk':'units',i+1,x,y,w,face)&&act)sprite('units',i+1,x,y,w,face)
 }

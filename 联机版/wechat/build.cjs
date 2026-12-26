@@ -5,7 +5,7 @@ const base=path.resolve(__dirname,'..')
 const standard=path.resolve(base,'../微信联机工程')
 const groups={
  main:'bg main team faces icons treasure arts menu ascended title',
- village:'village citizens citizenFaces ready ascendMotion',
+ village:'village citizens citizenFaces ready ascendMotion idle locals',
  traverse:'city fort port summit spring atlas',
  outside:'path snow shore ember brine wildprops',
  action:'atk casts hero steps units props map tide',
@@ -68,7 +68,7 @@ async function build(out,{appid,origin,official=false,qa=false}){
  assert(!paths.some(s=>s.startsWith('server/')||s.includes('node_modules')||s==='client/platform.ts'))
  assert(paths.includes('wechat/native.ts'))
  const js=result.outputFiles[0].text
- assert(!/\b(?:window|document|location|crypto|WebSocket|EventTarget|HTMLCanvasElement|fetch)\s*(?:\(|\.)/.test(js),'不兼容的浏览器接口进入了游戏包')
+ assert(!/\b(?:window|document|location|crypto|WebSocket|EventTarget|HTMLCanvasElement|fetch|matchMedia|navigator|localStorage)\s*(?:\(|\.)/.test(js),'不兼容的浏览器接口进入了游戏包')
  assert(!/WJ_WX_SECRET|WJ_INVITE_HASH|OPENAI_API_KEY|-----BEGIN .*PRIVATE KEY/.test(js))
  save('main','game.js','/* Wanjie Mini Game '+game.version+' */\n'+js)
  save('main','game.json',JSON.stringify({deviceOrientation:'landscape',desktopDeviceOrientation:'landscape',showStatusBar:false,networkTimeout:{request:10000,connectSocket:10000},subpackages:subs},null,2)+'\n')

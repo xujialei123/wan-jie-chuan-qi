@@ -80,7 +80,11 @@ async function start(){
     limit.threshold.value=-12;limit.ratio.value=5;limit.attack.value=.004;limit.release.value=.15
     bus.connect(limit);limit.connect(c.destination)
    }else bus.connect(c.destination)
-   for(const cue of cues)preload(cue)
+   // Limit non-critical downloads. A played cue jumps the queue.
+   const warm=async()=>{for(const cue of ['tap','sfx','bag','dodge',...cues] as Cue[]){
+    if(!assets.has(cue)){preload(cue);await jobs.get(cue)}
+   }}
+   void warm()
    mix()
   }
   if(ctx.state==='suspended'&&!runtime.hidden())await ctx.resume()
@@ -88,6 +92,7 @@ async function start(){
 }
 function play(name:Cue,volume:number,speed=1,pan=0){
  const buffer=assets.get(name)
+ if(!buffer&&ctx&&s.p?.prefs.volume!==0)preload(name)
  if(!ctx||!bus||!buffer||!enabled()||s.p?.prefs.volume===0||voices>=15)return
  const t=ctx.currentTime
  if(t-(last.get(name)??-10)<(intervals[name]??.14))return

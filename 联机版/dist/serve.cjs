@@ -4228,7 +4228,7 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.14.0";
+var version = "0.14.1";
 
 // shared/wire.ts
 var actors = ["name", "job", "i", "camp", "x", "y", "face", "moving", "hp", "max", "r", "shield", "flash", "stun", "pose", "air", "cast", "dash", "immune", "wind", "charge", "breakTime", "skill", "revive", "ward", "owner", "offline", "slow", "guild", "mark", "crime", "open", "safe", "aura"];
@@ -4751,6 +4751,10 @@ function identity(req, secure) {
 function setIdentity(res, key, secure) {
   res.setHeader("Set-Cookie", (secure ? "__Host-" : "") + "wj_device=" + key + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000" + (secure ? "; Secure" : ""));
 }
+function visitorSeat(req) {
+  const token2 = req.headers["x-wj-seat"];
+  return typeof token2 === "string" && /^[a-zA-Z0-9_-]{43}$/.test(token2) ? digest("browser-entry:" + token2) : "";
+}
 var Access = class {
   constructor(origin, hash, seats2 = 64) {
     this.hash = hash;
@@ -4789,11 +4793,19 @@ var Access = class {
       return;
     }
     try {
-      const { code } = await readJson(req);
+      const { code, guest } = await readJson(req);
       const current = identity(req, true);
       if (!db2.admitted(current)) {
-        const session = this.enroll(db2, code);
-        setIdentity(res, session.key, true);
+        const ticket = visitorSeat(req);
+        if (guest === true) check(ticket, "该邀请已过期，请重新打开专属链接");
+        if (ticket) {
+          check(guest === true, "请使用自己的专属链接");
+          const session = db2.tx(() => {
+            check(!db2.get("SELECT device FROM admissions WHERE source=?", ticket), "此链接已在其他浏览器激活，请回到首次使用的浏览器");
+            return db2.admitDevice(ticket, 1);
+          });
+          setIdentity(res, session.key, true);
+        } else setIdentity(res, this.enroll(db2, code).key, true);
       }
       json(res, 200, { ok: true });
     } catch (e) {
@@ -4946,11 +4958,12 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0", access2) {
       } else if (main && req.method === "GET") {
         setIdentity(res, hub2.db.login(identity(req, false)).key, false);
       }
-      const data = cached.get(filename) || (0, import_node_fs2.readFileSync)((0, import_node_path2.join)(web, filename));
+      const raw = cached.get(filename) || (0, import_node_fs2.readFileSync)((0, import_node_path2.join)(web, filename));
+      const data = filename === "admit.html" && visitorSeat(req) ? Buffer.from(raw.toString().replace('<main class="gate">', '<main class="gate" data-guest="1">')) : raw;
       if (!main && path !== "/play.js" && !(access2 && path === "/admit.js")) cached.set(filename, data);
       const headers = {
         "Content-Type": mime[filename.split(".").pop()],
-        "Cache-Control": main || path === "/play.js" ? "no-store" : "private, max-age=3600",
+        "Cache-Control": main || path === "/play.js" || path === "/admit.js" ? "no-store" : /\?v=[0-9a-f]{16}$/.test(req.url || "") ? "private, max-age=2592000, immutable" : "private, max-age=3600",
         "Content-Length": data.length
       };
       if (req.headers.range && (filename.endsWith(".wav") || filename.endsWith(".mp3"))) {
@@ -6221,131 +6234,10 @@ function guide(h, u, d, op) {
 // server/battle.ts
 var import_node_crypto4 = require("node:crypto");
 
-// server/drops.ts
-var import_node_crypto3 = require("node:crypto");
-var chance = () => (0, import_node_crypto3.randomInt)(16777216) / 16777216;
+// shared/combat/grades.ts
 var grade = (i) => [7, 11, 12, 13, 14, 15, 16, 17].includes(i) ? "boss" : [5, 6, 10].includes(i) ? "elite" : "regular";
-function loot(i, hard, random = chance, free = false) {
-  const g = grade(i), prizes = [], d = roll(i, random, free);
-  if (d.gold) prizes.push({ sku: "jade", qty: d.gold * (1 + hard) });
-  if (d.mat) prizes.push({ sku: [0, 2, 4, 9].includes(i) ? "herb" : "ore", qty: (g === "boss" ? 4 : g === "elite" ? 2 : 1) + hard });
-  for (const a of d.gear) prizes.push({ sku: gkey(a.id, a.q, a.affix), qty: 1 });
-  if (g === "boss") {
-    prizes.push({ sku: i === 11 || i === 14 ? "scale" : "feather", qty: 1 + hard });
-    prizes.push({ sku: "seal", qty: 2 + hard });
-    if (hard > 0 && random() < [0, 0.25, 0.58][hard]) prizes.push({ sku: gkey(Math.floor(random() * 20), random() < 0.16 * hard ? 3 : 2, Math.floor(random() * 9)), qty: 1 });
-  } else if (g === "elite" && random() < 0.6) prizes.push({ sku: "seal", qty: 1 });
-  if (free) {
-    if (g === "boss") {
-      const rare = ancients[i];
-      if (rare) {
-        prizes.push({ sku: rare.resource, qty: 1 });
-        if (random() * 100 < rare.myth) prizes.push({ sku: gkey(rare.id, 4, Math.floor(random() * 9)), qty: 1 });
-        if (random() * 100 < rare.lore) prizes.push({ sku: "lore", qty: 1 });
-        if (random() * 100 < rare.wisp) prizes.push({ sku: "wisp", qty: 1 });
-      }
-    }
-  }
-  return prizes;
-}
-var DropBoard = class {
-  constructor(s, room, ground = standard) {
-    this.s = s;
-    this.room = room;
-    this.ground = ground;
-  }
-  s;
-  room;
-  ground;
-  piles = /* @__PURE__ */ new Map();
-  for(id) {
-    return this.piles.get(id) || [];
-  }
-  award(owner, nonce, center, prizes, meta = {}) {
-    const result = this.s.tx(() => this.prepare(owner, nonce, center, prizes, meta));
-    this.attach(owner, result.created);
-    return result;
-  }
-  prepare(owner, nonce, center, prizes, meta = {}) {
-    const op = "drop:" + this.room + ":" + nonce;
-    const created = [];
-    const p = this.s.apply(owner, op, meta.chest ? "开启宝匣" : "击败", (p2) => {
-      resetDay(p2);
-      const { enemy, hard, world } = meta;
-      if (enemy !== void 0) {
-        const type = grade(enemy);
-        counted(p2, "kills");
-        counted(p2, "dailyKills");
-        counted(p2, "mob" + enemy);
-        if (type === "boss") {
-          counted(p2, "boss");
-          if (world) counted(p2, "world");
-        }
-        if (p2.counts.crime > 0) p2.counts.crime = Math.max(0, p2.counts.crime - (type === "boss" ? 15 : type === "elite" ? 4 : 1));
-        p2.xp += (type === "boss" ? 92 : type === "elite" ? 30 : 12) * (1 + (hard || 0));
-      }
-      if (meta.chest) counted(p2, "chests");
-      for (const [idx, d] of prizes.entries()) {
-        const angle = idx * 2.39996;
-        const a = { x: center.x, y: center.y, r: 4 };
-        this.ground.move(a, unit(Math.cos(angle), Math.sin(angle)), idx === 0 ? 0 : 50 + idx * 10);
-        const entry2 = { ...d, x: a.x, y: a.y, uid: op + ":" + owner + ":" + idx };
-        this.s.run("INSERT INTO pending VALUES(?,?,?,?,?,?,?,?)", entry2.uid, this.room, owner, d.sku, d.qty, a.x, a.y, Date.now());
-        created.push(entry2);
-      }
-      return { 来源: enemy === void 0 ? "宝匣" : names[enemy], 掉落: prizes };
-    });
-    return { p, created };
-  }
-  attach(owner, created) {
-    if (created.length) {
-      const pile = this.for(owner);
-      pile.push(...created);
-      this.piles.set(owner, pile);
-    }
-  }
-  pick(owner, from, mode, uid) {
-    const pile = this.for(owner);
-    const p = this.s.profile(owner);
-    const nearby = pile.filter((d) => (mode === "settled" || dist(from, d) <= (mode === "one" ? 185 : mode === "batch" ? 270 : 118)) && (!uid || uid === d.uid));
-    if (mode === "auto" && p.prefs.pickup !== "auto") return { p, taken: [], blocked: false, found: 0 };
-    const candidates = nearby.filter((d) => {
-      if (mode !== "auto") return true;
-      const t = describe(d.sku);
-      return t.gear ? t.q >= p.prefs.quality : t.key === "jade" || p.prefs.materials;
-    }).sort((a, b) => mode === "one" ? dist(a, from) - dist(b, from) : describe(b.sku).q - describe(a.sku).q);
-    if (mode === "one") candidates.splice(1);
-    if (!candidates.length) return { p, taken: [], blocked: false, found: nearby.length };
-    const taken = [];
-    let blocked2 = false;
-    this.s.tx(() => {
-      const initial = p.gold;
-      for (const d of candidates) {
-        if (d.sku !== "jade" && fit(p, d.sku) < d.qty) {
-          blocked2 = true;
-          continue;
-        }
-        const res = this.s.run("DELETE FROM pending WHERE owner=? AND room=? AND uid=?", owner, this.room, d.uid);
-        check(res.changes === 1, "物品已被取走");
-        grant(p, d.sku, d.qty, false);
-        if (describe(d.sku).gear) counted(p, "loot", d.qty);
-        taken.push(d);
-      }
-      if (taken.length) {
-        this.s.save(p);
-        this.s.log(owner, "take:" + taken[0].uid, "拾取", p.gold - initial, taken.map((d) => [d.sku, d.qty]));
-      }
-    });
-    this.piles.set(owner, pile.filter((d) => !taken.includes(d)));
-    return { p, taken, blocked: blocked2, found: nearby.length };
-  }
-  retire(id) {
-    this.s.rescue(id, this.room);
-    this.piles.delete(id);
-  }
-};
 
-// server/actors.ts
+// shared/combat/actors.ts
 var pos = (a) => ({ x: a.x, y: a.y });
 var Unit = class {
   constructor(id, name, i, x, y, r, max, camp) {
@@ -6587,7 +6479,7 @@ function pvpScale(job, normalized) {
   return normalized ? 0.72 * factor.arena : 0.68 * factor.open;
 }
 
-// server/impact.ts
+// shared/combat/impact.ts
 function restore(w, healer, u, v) {
   if (!u.hp) return;
   const n = Math.max(0, Math.min(u.max - u.hp, Math.round(v)));
@@ -6761,7 +6653,7 @@ function strike(w, p, t, m, pet, secondary = false, slot = p.skill) {
   }
 }
 
-// server/skills.ts
+// shared/combat/skills.ts
 function stun(t, d) {
   if (t instanceof Mob && !t.boss) {
     t.stun = t.kind === "elite" ? d * 0.52 : d;
@@ -7016,7 +6908,7 @@ function play(w, p) {
   if (p.companion && !p.offline) companion(w, p.companion, p);
 }
 
-// server/intellect.ts
+// shared/combat/intellect.ts
 function mind(w, e) {
   const { clear: clear4, move: move6, seek: seek4, pillars: pillars3 } = w.ground;
   e.tick(tick);
@@ -7144,19 +7036,21 @@ function mind(w, e) {
   e.cycle++;
 }
 
-// server/battle.ts
+// shared/combat/combat.ts
 var tide = [[[8, 573, 935], [9, 968, 571], [8, 1097, 1270], [10, 1423, 857]], [[10, 925, 915], [9, 1380, 670], [9, 1285, 1275]], [[11, 1030, 717]]];
-var Battle = class {
-  constructor(store, mode, zone, hard, ids) {
+var Combat = class {
+  constructor(store, mode, zone, hard, ids, id, combatRandom, makeBoard) {
     this.store = store;
     this.mode = mode;
     this.zone = zone;
     this.hard = hard;
+    this.id = id;
+    this.combatRandom = combatRandom;
     this.partySize = ids.length;
     this.ground = layout(mode, zone);
-    this.board = new DropBoard(store, this.id, this.ground);
+    this.board = makeBoard(this.ground);
     this.harmScale = [0.88, 1.14, 1.39][hard];
-    for (const id of ids) this.add(id);
+    for (const id2 of ids) this.add(id2);
     if (mode === "trial") {
       this.spawn();
       this.countdown = ids.length > 1 ? 2.5 : 0;
@@ -7167,9 +7061,9 @@ var Battle = class {
   mode;
   zone;
   hard;
+  id;
+  combatRandom;
   // Combat rolls are isolated from economic drops. The training suite can replay a bout.
-  combatRandom = chance;
-  id = (0, import_node_crypto4.randomUUID)();
   board;
   ground;
   players = /* @__PURE__ */ new Map();
@@ -7362,7 +7256,7 @@ var Battle = class {
     source.totals.slain++;
     for (const p of this.players.values()) {
       if (!this.eligible(p, a, source)) continue;
-      const result = this.board.award(p.id, String(a.id), a, loot(a.i, this.hard, void 0, this.mode === "rift"), { enemy: a.i, hard: this.hard, world: this.wild });
+      const result = this.board.award(p.id, String(a.id), a, this.prizes(a.i), { enemy: a.i, hard: this.hard, world: this.wild });
       this.sync(p, result.p);
       this.burst(p, a, result.created);
     }
@@ -7472,22 +7366,7 @@ var Battle = class {
     this.sheets = this.totals();
     for (const p of this.players.values()) {
       this.outcomes.set(p.id, win ? "win" : "lose");
-      const saved = this.store.mutate(p.id, "report:" + this.id, win ? "秘境通关" : "秘境失利", (a) => {
-        resetDay(a);
-        if (win) {
-          counted(a, "wins");
-          counted(a, "clear" + this.zone);
-          counted(a, "dailyWin");
-          if (this.hard) counted(a, "hard");
-          if (this.partySize > 1) counted(a, "team");
-          a.gold += 30 * (1 + this.hard);
-          a.xp += 80 * (1 + this.hard);
-        }
-        const ms = Math.round(this.elapsed * 1e3);
-        this.store.run("INSERT INTO records VALUES (?,?,?,?,?,?,?,?,?)", this.id, p.id, this.zone, this.hard, this.partySize, ms, win ? 1 : 0, JSON.stringify(this.sheets), Date.now());
-        return { 用时: Math.floor(this.elapsed) + "秒", 击败: this.kills };
-      });
-      this.sync(p, saved);
+      this.settleTrial(p, win);
     }
     this.ended = true;
     this.endedAt = Date.now();
@@ -7543,6 +7422,158 @@ var Battle = class {
     this.privateFx.forEach((a) => a.length = 0);
     this.dirty.clear();
     this.messages = [];
+  }
+};
+
+// server/drops.ts
+var import_node_crypto3 = require("node:crypto");
+var chance = () => (0, import_node_crypto3.randomInt)(16777216) / 16777216;
+function loot(i, hard, random = chance, free = false) {
+  const g = grade(i), prizes = [], d = roll(i, random, free);
+  if (d.gold) prizes.push({ sku: "jade", qty: d.gold * (1 + hard) });
+  if (d.mat) prizes.push({ sku: [0, 2, 4, 9].includes(i) ? "herb" : "ore", qty: (g === "boss" ? 4 : g === "elite" ? 2 : 1) + hard });
+  for (const a of d.gear) prizes.push({ sku: gkey(a.id, a.q, a.affix), qty: 1 });
+  if (g === "boss") {
+    prizes.push({ sku: i === 11 || i === 14 ? "scale" : "feather", qty: 1 + hard });
+    prizes.push({ sku: "seal", qty: 2 + hard });
+    if (hard > 0 && random() < [0, 0.25, 0.58][hard]) prizes.push({ sku: gkey(Math.floor(random() * 20), random() < 0.16 * hard ? 3 : 2, Math.floor(random() * 9)), qty: 1 });
+  } else if (g === "elite" && random() < 0.6) prizes.push({ sku: "seal", qty: 1 });
+  if (free) {
+    if (g === "boss") {
+      const rare = ancients[i];
+      if (rare) {
+        prizes.push({ sku: rare.resource, qty: 1 });
+        if (random() * 100 < rare.myth) prizes.push({ sku: gkey(rare.id, 4, Math.floor(random() * 9)), qty: 1 });
+        if (random() * 100 < rare.lore) prizes.push({ sku: "lore", qty: 1 });
+        if (random() * 100 < rare.wisp) prizes.push({ sku: "wisp", qty: 1 });
+      }
+    }
+  }
+  return prizes;
+}
+var DropBoard = class {
+  constructor(s, room, ground = standard) {
+    this.s = s;
+    this.room = room;
+    this.ground = ground;
+  }
+  s;
+  room;
+  ground;
+  piles = /* @__PURE__ */ new Map();
+  for(id) {
+    return this.piles.get(id) || [];
+  }
+  award(owner, nonce, center, prizes, meta = {}) {
+    const result = this.s.tx(() => this.prepare(owner, nonce, center, prizes, meta));
+    this.attach(owner, result.created);
+    return result;
+  }
+  prepare(owner, nonce, center, prizes, meta = {}) {
+    const op = "drop:" + this.room + ":" + nonce;
+    const created = [];
+    const p = this.s.apply(owner, op, meta.chest ? "开启宝匣" : "击败", (p2) => {
+      resetDay(p2);
+      const { enemy, hard, world } = meta;
+      if (enemy !== void 0) {
+        const type = grade(enemy);
+        counted(p2, "kills");
+        counted(p2, "dailyKills");
+        counted(p2, "mob" + enemy);
+        if (type === "boss") {
+          counted(p2, "boss");
+          if (world) counted(p2, "world");
+        }
+        if (p2.counts.crime > 0) p2.counts.crime = Math.max(0, p2.counts.crime - (type === "boss" ? 15 : type === "elite" ? 4 : 1));
+        p2.xp += (type === "boss" ? 92 : type === "elite" ? 30 : 12) * (1 + (hard || 0));
+      }
+      if (meta.chest) counted(p2, "chests");
+      for (const [idx, d] of prizes.entries()) {
+        const angle = idx * 2.39996;
+        const a = { x: center.x, y: center.y, r: 4 };
+        this.ground.move(a, unit(Math.cos(angle), Math.sin(angle)), idx === 0 ? 0 : 50 + idx * 10);
+        const entry2 = { ...d, x: a.x, y: a.y, uid: op + ":" + owner + ":" + idx };
+        this.s.run("INSERT INTO pending VALUES(?,?,?,?,?,?,?,?)", entry2.uid, this.room, owner, d.sku, d.qty, a.x, a.y, Date.now());
+        created.push(entry2);
+      }
+      return { 来源: enemy === void 0 ? "宝匣" : names[enemy], 掉落: prizes };
+    });
+    return { p, created };
+  }
+  attach(owner, created) {
+    if (created.length) {
+      const pile = this.for(owner);
+      pile.push(...created);
+      this.piles.set(owner, pile);
+    }
+  }
+  pick(owner, from, mode, uid) {
+    const pile = this.for(owner);
+    const p = this.s.profile(owner);
+    const nearby = pile.filter((d) => (mode === "settled" || dist(from, d) <= (mode === "one" ? 185 : mode === "batch" ? 270 : 118)) && (!uid || uid === d.uid));
+    if (mode === "auto" && p.prefs.pickup !== "auto") return { p, taken: [], blocked: false, found: 0 };
+    const candidates = nearby.filter((d) => {
+      if (mode !== "auto") return true;
+      const t = describe(d.sku);
+      return t.gear ? t.q >= p.prefs.quality : t.key === "jade" || p.prefs.materials;
+    }).sort((a, b) => mode === "one" ? dist(a, from) - dist(b, from) : describe(b.sku).q - describe(a.sku).q);
+    if (mode === "one") candidates.splice(1);
+    if (!candidates.length) return { p, taken: [], blocked: false, found: nearby.length };
+    const taken = [];
+    let blocked2 = false;
+    this.s.tx(() => {
+      const initial = p.gold;
+      for (const d of candidates) {
+        if (d.sku !== "jade" && fit(p, d.sku) < d.qty) {
+          blocked2 = true;
+          continue;
+        }
+        const res = this.s.run("DELETE FROM pending WHERE owner=? AND room=? AND uid=?", owner, this.room, d.uid);
+        check(res.changes === 1, "物品已被取走");
+        grant(p, d.sku, d.qty, false);
+        if (describe(d.sku).gear) counted(p, "loot", d.qty);
+        taken.push(d);
+      }
+      if (taken.length) {
+        this.s.save(p);
+        this.s.log(owner, "take:" + taken[0].uid, "拾取", p.gold - initial, taken.map((d) => [d.sku, d.qty]));
+      }
+    });
+    this.piles.set(owner, pile.filter((d) => !taken.includes(d)));
+    return { p, taken, blocked: blocked2, found: nearby.length };
+  }
+  retire(id) {
+    this.s.rescue(id, this.room);
+    this.piles.delete(id);
+  }
+};
+
+// server/battle.ts
+var Battle = class extends Combat {
+  constructor(store, mode, zone, hard, ids) {
+    const id = (0, import_node_crypto4.randomUUID)();
+    super(store, mode, zone, hard, ids, id, chance, (ground) => new DropBoard(store, id, ground));
+  }
+  prizes(i) {
+    return loot(i, this.hard, void 0, this.mode === "rift");
+  }
+  settleTrial(p, win) {
+    const saved = this.store.mutate(p.id, "report:" + this.id, win ? "秘境通关" : "秘境失利", (a) => {
+      resetDay(a);
+      if (win) {
+        counted(a, "wins");
+        counted(a, "clear" + this.zone);
+        counted(a, "dailyWin");
+        if (this.hard) counted(a, "hard");
+        if (this.partySize > 1) counted(a, "team");
+        a.gold += 30 * (1 + this.hard);
+        a.xp += 80 * (1 + this.hard);
+      }
+      const ms = Math.round(this.elapsed * 1e3);
+      this.store.run("INSERT INTO records VALUES (?,?,?,?,?,?,?,?,?)", this.id, p.id, this.zone, this.hard, this.partySize, ms, win ? 1 : 0, JSON.stringify(this.sheets), Date.now());
+      return { 用时: Math.floor(this.elapsed) + "秒", 击败: this.kills };
+    });
+    this.sync(p, saved);
   }
 };
 

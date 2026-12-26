@@ -1,5 +1,7 @@
 import type {Runtime,GameSocket} from './ports.ts'
 import {version} from '../shared/protocol.ts'
+declare const WJ_REVISIONS:Record<string,string>
+const rev=(file:string)=>'?v='+(WJ_REVISIONS[file]||version)
 const canvas=document.querySelector('canvas')!
 const entry=document.getElementById('entry')!, field=document.getElementById('field') as HTMLInputElement
 let finishInput:((value:string)=>void)|undefined
@@ -23,14 +25,17 @@ export const runtime:Runtime={
  size:()=>({w:innerWidth,h:innerHeight,x:0,y:0,width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1}),
  image:id=>new Promise((resolve,reject)=>{
   const im=new Image()
-  im.onload=()=>resolve(im);im.onerror=reject;im.src='/art/'+id+'.webp?v='+version
+  im.decoding='async'
+  im.fetchPriority=['idle','locals','village','faces','main','bg'].includes(id)?'high':'auto'
+  im.onload=()=>{if(im.decode)im.decode().then(()=>resolve(im),reject);else resolve(im)}
+  im.onerror=reject;im.src='/art/'+id+'.webp'+rev(id+'.webp')
  }),
  audio(){
   const AudioClass=window.AudioContext||(window as any).webkitAudioContext
   if(AudioClass)return new AudioClass()
  },
  async clip(ctx,name){
-  const res=await fetch('/audio/'+name+'?v='+version)
+  const res=await fetch('/audio/'+name+rev(name),{priority:'low'} as RequestInit)
   if(!res.ok)throw Error('audio')
   return ctx.decodeAudioData(await res.arrayBuffer())
  },
@@ -39,6 +44,7 @@ export const runtime:Runtime={
   field.inputMode=numeric?'numeric':'text';field.value=initial;field.maxLength=max;finishInput=go
   field.focus();field.select()
  },cancel,typing,
+ keyHints:()=>!window.matchMedia('(pointer:coarse)').matches,
  now:()=>performance.now(),hidden:()=>document.hidden,
  nonce:()=>crypto.getRandomValues(new Uint32Array(2)).join('_'),
  down(cb,first=false){canvas.addEventListener('pointerdown',e=>{

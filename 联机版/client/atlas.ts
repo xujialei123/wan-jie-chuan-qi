@@ -1,3 +1,4 @@
+import {travel} from './stream.ts'
 import {c,now,image,text,btn,icon,hit,box,bar,tile,overlay,pager,fade,gold,cream,pale,muted,red,jade,light,drawIcon,rule,words,gem,oval,path,load,loaded} from './art.ts'
 import {s,send,person,open,stop,close,ask,tell,pref} from './state.ts'
 import {clock,section,lineV,money,costLine} from './common.ts'
@@ -64,8 +65,8 @@ export function atlas(){
  text('险度  '+('◆ '.repeat(q.danger)),838,469,18,q.danger>=4?red:gold,'left')
  words(here?q.hint:q.description,838,509,341,20,pale,2)
  btn(835,578,343,68,here?'出城 · '+q.name:'前往'+cities[i],()=>{
-  if(here)send('roam',{zone:i})
-  else send('travel',{zone:i})
+  if(here)travel('roam',{zone:i})
+  else travel('travel',{zone:i})
  },'hot',25)
 }
 export function townOffer(){

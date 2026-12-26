@@ -1,4 +1,5 @@
 /// <reference types="minigame-api-typings" />
+import {Practice} from '../shared/combat/practice.ts'
 import type {Runtime,GameSocket,Hand} from '../client/ports.ts'
 declare const WJ_ASSETS:Record<string,string>
 declare const WJ_ORIGIN:string
@@ -150,7 +151,7 @@ let hidden=false
 wx.onShow(()=>{hidden=false})
 wx.onHide(()=>{hidden=true})
 export const runtime:Runtime={
- canvas,mobile:true,qa:WJ_QA,accountLabel:WJ_OFFICIAL?'微信账号':access?'云端测试':'局域网访客',
+ canvas,mobile:true,qa:WJ_QA,practice:(job,zone,prefs)=>new Practice(job,zone,prefs),accountLabel:WJ_OFFICIAL?'微信账号':access?'云端测试':'局域网访客',
  size(){
   const info=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync()
   const {windowWidth:w,windowHeight:h,pixelRatio:dpr}=info
@@ -168,6 +169,7 @@ export const runtime:Runtime={
  image,audio:()=>wx.createWebAudioContext?.() as unknown as AudioContext,clip,
  edit(title,initial,max,go,numeric){void prompt(title,initial,max,numeric).then(v=>{if(v!==undefined)go(v)})},
  cancel:()=>{editing=0},typing:()=>editing!==0,
+ keyHints:()=>false,
  now:()=>Date.now()-start,hidden:()=>hidden,
  // Only disambiguates operations within an authenticated connection. Never used for a credential.
  nonce:()=>Math.random().toString(36).slice(2,13)+'_'+Math.random().toString(36).slice(2,11),

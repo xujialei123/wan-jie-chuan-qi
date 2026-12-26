@@ -15,5 +15,13 @@ for(const file of Object.keys(worker.metafile.inputs)){
  notices.set(pkg.name,[pkg.name+' '+pkg.version,pkg.license,license.trim().replace(/[ \t]+$/gm,'')].join('\n'))
 }
 fs.writeFileSync('dist/pg-LICENSES.txt',[...notices.values()].sort().join('\n\n')+'\n')
-if(fs.existsSync('client/main.ts'))esbuild.buildSync({...config,platform:'browser',format:'iife',target:'es2020',minify:true,entryPoints:['client/main.ts'],outfile:'public/play.js'})
+// Stable file revisions let a returning visitor reuse unchanged art across patches.
+const revisions={}
+for(const folder of ['art','audio']){
+ const dir='public/'+folder
+ if(fs.existsSync(dir))for(const id of fs.readdirSync(dir)){
+  revisions[id]=require('node:crypto').createHash('sha256').update(fs.readFileSync(dir+'/'+id)).digest('hex').slice(0,16)
+ }
+}
+if(fs.existsSync('client/main.ts'))esbuild.buildSync({...config,define:{WJ_REVISIONS:JSON.stringify(revisions)},platform:'browser',format:'iife',target:'es2020',minify:true,entryPoints:['client/main.ts'],outfile:'public/play.js'})
 fs.copyFileSync(path.join(path.dirname(require.resolve('ws/package.json')),'LICENSE'),'dist/ws-LICENSE.txt')

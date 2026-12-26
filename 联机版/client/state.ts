@@ -1,15 +1,17 @@
 import {runtime} from './platform.ts'
+import type {Practice} from '../shared/combat/practice.ts'
 import type {GameSocket} from './ports.ts'
 import type {PkHistory} from '../shared/outlaw.ts'
 import type {RecordEntry} from '../shared/fates.ts'
 import type {Report} from '../shared/protocol.ts'
 import type {RiftInfo} from '../shared/rifts.ts'
+import {career} from '../shared/model.ts'
 import type {HeroCard, Profile,Prefs} from '../shared/model.ts'
 import type {BattleFrame, Packet, Pose, Board, Chat, Society, Notice,Visual,Channel} from '../shared/protocol.ts'
 import type {Listing} from '../shared/trade.ts'
 import {version} from '../shared/protocol.ts'
 import {Reader} from '../shared/wire.ts'
-import {now,fit,combatArt,load} from './art.ts'
+import {now,fit,load} from './art.ts'
 
 export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'rift'|'exposure'|'pkHistory'|'sets'
 const emptySoc=():Society=>({members:[],friends:[],blocked:[],party:null,inbox:[],deal:null,guilds:[],clan:[]})
@@ -28,6 +30,7 @@ export function numberBox(title:string,n:number,min:number,max:number,go:(n:numb
 class Session{
  socket?:GameSocket
  connectionError=''
+ schooling=false;practice?:Practice;sample=0;lessonZone=0
  connected=false; retry=0; seq=0; delay=0; hello=false; mismatch=false; waiting=false
  heroes:HeroCard[]=[]; job=0; selected=0; creating=true;name=''; changed=0
  p?:Profile
@@ -66,6 +69,11 @@ export function ask(title:string,body:string,yes:string,accept:()=>void){
  stop();s.alert={title,body,yes,accept}
 }
 export function send(t:string,data:Record<string,unknown>={}){
+ if(s.practice){
+  if(t==='home'){leaveLesson();return}
+  try{s.practice.command(t,data)}catch{tell('无法使用，请稍后重试',true)}
+  return
+ }
  const ws=s.socket
  if(!ws||ws.readyState!==1)return
  const seq=++s.seq
@@ -135,7 +143,16 @@ function sync(message:Packet){
   s.p=message.p;s.waiting=false
   if(fresh){
    close();s.location=message.p.counts.place||0
-   if(!runtime.mobile)for(const a of combatArt)load(a)
+   if(!runtime.mobile){
+    const j=career(message.p)
+    const series=j===0?['hero']:j<=3?['steps','casts']:['legacyStep','legacyCast']
+    void (async()=>{
+     for(const id of [...series,'ascendMotion','ready','citizens']){
+      if(!s.p||s.frame)return
+      await load(id)
+     }
+    })()
+   }
   }
   break
  }
@@ -178,7 +195,45 @@ function sync(message:Packet){
  }
  for(const fn of listeners)fn(message)
 }
+let prev=0,sendAt=0,acc=0
+let memoryPrefs:Prefs|undefined
+let returnStatus=''
+export function chooseLesson(){
+ if(!runtime.mobile||s.connected||!s.connectionError)return
+ returnStatus=s.connectionError
+ s.schooling=true;s.hello=true;s.alert=undefined;s.socket=undefined;s.active=0;s.connectionError=''
+}
+export function quitPractice(){
+ if(s.practice)return
+ s.schooling=false;s.hello=false;s.connectionError=returnStatus
+}
+export function startLesson(){
+ if(!s.schooling||s.practice||!runtime.practice)return
+ const room=s.practice=runtime.practice(s.sample,s.lessonZone,memoryPrefs)
+ prev=getTime();sendAt=0;acc=0
+ s.connected=true;s.notes=[]
+ sync({t:'profile',p:{...room.profile,prefs:{...room.profile.prefs}}})
+ lessonFrame(prev)
+}
+function leaveLesson(){
+ if(!s.practice)return
+ memoryPrefs={...s.practice.profile.prefs}
+ s.practice=undefined;s.connected=false;clear();s.hello=true
+}
+export function lessonFrame(t:number){
+ const room=s.practice
+ if(!room)return
+ acc+=Math.max(0,Math.min(.15,t-prev));prev=t
+ while(acc>=1/60){room.step();acc-=1/60}
+ if(t<sendAt&&!room.dirty.size&&!room.messages.length)return
+ sendAt=t+.04
+ if(room.dirty.size)sync({t:'profile',p:{...room.profile,prefs:{...room.profile.prefs}}})
+ sync({t:'frame',f:room.snapshot(room.me)})
+ for(const m of room.messages)sync({t:'toast',text:m.text})
+ room.clearEvents()
+}
 export function connect(){
+ if(s.schooling)return
  s.connectionError=''
  const ws=runtime.connect()
  s.socket=ws;s.seq=0

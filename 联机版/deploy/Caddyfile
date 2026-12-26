@@ -16,7 +16,7 @@
 https://{$WJ_SITE}, https://www.{$WJ_SITE} {
 	tls {
 		client_auth {
-			mode require_and_verify
+			mode verify_if_given
 			trust_pool file {$WJ_TEST_CA}
 		}
 		issuer acme {
@@ -24,15 +24,24 @@ https://{$WJ_SITE}, https://www.{$WJ_SITE} {
 			disable_http_challenge
 		}
 	}
-	@alias host www.{$WJ_SITE}
-	redir @alias https://{$WJ_SITE}{uri} 308
-	request_body {
-		max_size 32KB
-	}
-	encode gzip
-	reverse_proxy 127.0.0.1:18080 {
-		header_up X-Real-IP {remote_host}
-		header_up X-Forwarded-Proto https
-		header_up -X-WJ-Admin
+	route {
+		request_header -X-WJ-Seat
+		@member expression `{http.request.tls.client.certificate_der_base64} != null && size({http.request.tls.client.certificate_der_base64}) > 300`
+		vars @member approved yes
+		import {$WJ_FRIENDS:/etc/wanjie/guests.caddy}
+		@blocked not vars approved yes
+		respond @blocked "Not Found" 404
+		@alias host www.{$WJ_SITE}
+		redir @alias https://{$WJ_SITE}{uri} 308
+		request_body {
+			max_size 32KB
+		}
+		encode gzip
+		reverse_proxy 127.0.0.1:18080 {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up -X-WJ-Admin
+			stream_close_delay 10m
+		}
 	}
 }

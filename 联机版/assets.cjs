@@ -1,5 +1,6 @@
 const fs=require('fs'),path=require('path'),sharp=require('sharp')
 const files={
+ idle:['ready',576],locals:['citizens',576],
  title:['title',1380],
  basalt:['basalt',900],firebird:['firebird',900],moonlotus:['moonlotus',900],starstorm:['starstorm',900],
  calamities:['calamities',1254],deepfaces:['deepfaces',1400],omens:['omens',1024],
@@ -20,10 +21,10 @@ const files={
 ;(async()=>{
 let total=0
 for(const [id,[name,w]] of Object.entries(files)){
- const source=path.join(id===name?'原画':'../美术原稿',name+'.png')
+ const source=path.join(id===name||id==='idle'||id==='locals'?'原画':'../美术原稿',name+'.png')
  const dest='public/art/'+id+'.webp'
  if(process.argv.includes('--force')||!fs.existsSync(dest)||fs.statSync(dest).mtimeMs<fs.statSync(source).mtimeMs){
-   const meta=await sharp(source).resize({width:w,withoutEnlargement:true}).webp({quality:w>1400?88:86,alphaQuality:94,effort:5}).toFile(dest)
+   const meta=await sharp(source).resize({width:w,withoutEnlargement:true}).webp({quality:w>1400?88:w<600?76:86,alphaQuality:w<600?80:94,effort:5}).toFile(dest)
    console.log(id,meta.width,meta.height,meta.size)
  }
  total+=fs.statSync(dest).size

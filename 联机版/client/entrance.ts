@@ -1,8 +1,8 @@
 import {runtime} from './platform.ts'
-import {c,now,background,image,light,loaded,rect,text,rule,fade,icon,hit,btn,cream,jade,gold,motes,bar,gem,box,left,top,scale,pale,ready,failed,loginArt,reset,backdrop,plate} from './art.ts'
-import {level,realms} from '../shared/model.ts'
+import {c,now,load,background,image,light,loaded,rect,text,rule,fade,icon,hit,btn,cream,jade,gold,motes,bar,gem,box,left,top,scale,pale,ready,failed,loginArt,reset,backdrop,plate} from './art.ts'
+import {level,realms,areas} from '../shared/model.ts'
 import {jobs} from '../shared/data.ts'
-import {s,edit,send,playCard,newCharacter,connect} from './state.ts'
+import {s,edit,send,playCard,newCharacter,connect,chooseLesson,quitPractice,startLesson} from './state.ts'
 import {portrait,full} from './sprites.ts'
 
 const pick=(a:string[])=>a[Math.floor(Math.random()*a.length)]
@@ -18,7 +18,7 @@ function choose(){
   const u=805+i*122
   portrait(i,u,143,44,i===j)
   text(a.name,u,214,24,i===j?gold:pale,'center',true)
-  hit(u-57,83,114,155,a.name,()=>{s.job=i;s.changed=now})
+  hit(u-57,83,114,155,a.name,()=>{s.job=i;s.changed=now;load(i?'team':'main')})
  })
  text(job.title,x,273,46,cream,'center',true)
  text(job.role,x,319,22,job.color)
@@ -93,17 +93,50 @@ export function loading(){
    text(label,901,513,31,'#073e42')
    hit(727,476,348,74,label,s.connectionError?connect:runtime.reload)
   }else bar(732,502,338,7,(s.hello?1:.7)*ready()/loginArt.length,'#65cdb7')
-  text(runtime.accountLabel+'   ·   封闭测试',900,641,22,'#adc7cf')
+  if(s.connectionError){
+   text('离线演武    ›',901,600,26,'#bcf7e9')
+   hit(732,568,338,65,'离线演武',chooseLesson)
+  }
+  text(runtime.accountLabel+'   ·   封闭测试',900,672,20,'#adc7cf')
   return
  }
- backdrop('#061521cb')
+ background('bg');backdrop('#061521cb')
  const error=failed(),v=ready()/loginArt.length
  text('万 界 传 奇',640,276,66,cream,'center',true)
  rule(402,337,476)
  if(!s.mismatch&&!s.connectionError&&!error)bar(470,382,340,6,s.hello?v:.7*v,'#65cdb7')
- text(s.connectionError||(s.mismatch?'山海有新章，请刷新游戏':error?'画卷未能载入，请检查网络':s.retry?'与服务器断开，正在重新连接…':s.hello?'正在展开山海长卷…':'正在连接服务器…'),640,436,24,gold,'center',false,1090)
+ text(s.connectionError||(s.mismatch?'山海有新章，请刷新游戏':error?'画卷未能载入，请检查网络':s.retry?'与服务器断开，正在重新连接…':s.hello?'正在载入人物与村落  '+Math.floor(v*100)+'%':'正在连接服务器…'),640,436,24,gold,'center',false,1090)
  if(s.connectionError)btn(533,490,214,58,s.connectionError.includes('邀请码')?'输入邀请码':'重新连接',connect,'hot')
  else if(s.retry>2||error||s.mismatch)btn(533,490,214,58,'重新载入',runtime.reload,'hot')
+}
+export function school(){
+ const a=left/scale,b=top/scale,j=jobs[s.sample]
+ background(s.lessonZone?'tide':'bg')
+ fade(-a,-b,1280+a*2,720+b*2,['#091d3424','#13264104','#091e38cf','#071528fd','#091c31f6'])
+ full(s.sample,306,756+Math.sin(now*1.6)*2,704)
+ fade(-a,512,1280+a*2,208+b,['#040a2100','#071527cf'],true)
+ motes(24,18)
+ text('离 线 演 武',55,64,40,cream,'left',true)
+ text('练习所得不计入联机角色',53,672,23,'#d7e5ef','left')
+ text(j.title,576,77,43,cream,'left',true)
+ text(j.role,821,81,24,j.color,'left')
+ text('×  退出',1180,71,22,pale)
+ hit(1100,30,158,80,'退出演武',quitPractice)
+ jobs.forEach((v,i)=>{
+  const x=615+i*97
+  portrait(i,x,182,34,s.sample===i)
+  text(v.name,x,241,20,s.sample===i?jade:pale)
+  hit(x-46,130,92,139,'试招·'+v.name,()=>s.sample=i)
+ })
+ for(let i=1;i<=2;i++){
+  const y=275+i*55
+  icon(j.icons[i],605,y,22)
+  text(j.skills[i],650,y,22,j.color,'left')
+  text(j.info[i-1],736,y,20,cream,'left',false,490)
+ }
+ areas.forEach((v,i)=>btn(580+i*328,448,307,61,v.name+'  ·  '+v.boss,()=>s.lessonZone=i,s.lessonZone===i?'on':'plain'))
+ text(areas[s.lessonZone].tip,898,551,21,pale)
+ btn(727,593,346,75,'开始练习',startLesson,'hot',29)
 }
 export function confirmation(){
  if(!s.alert)return

@@ -10,15 +10,19 @@ let ratio=1
 const pics=new Map<string,HTMLImageElement>()
 const loads=new Map<string,Promise<void>>()
 const missing=new Set<string>()
-export const loginArt=['bg','main','team','icons','treasure','arts','menu','ascended','faces']
-export const combatArt=['ready','citizens','ascendMotion','map','tide','units','atk','casts','hero','steps','props','deep','atlas','wildprops','guardians','sigils','legacyCast','legacyStep','deities','spells','calamities','deepfaces','omens']
+// Town actors are boot assets. Full-resolution sheets are optional refinements.
+export const loginArt=['idle','locals','bg','main','faces','arts','treasure','menu','village']
+const substitutes:Record<string,string>={idle:'ready',locals:'citizens'}
+const permanent=new Set(['idle','locals'])
+const pinned=new Set<string>()
+export function retain(keys:string[]){pinned.clear();for(const id of keys)pinned.add(id)}
 const decoded=new Set<string>(),seen=new Map<string,number>()
 let imageBytes=0,limit=108*1024*1024
 export function reclaim(force=false){
  if(!runtime.mobile)return
  if(force)limit=72*1024*1024
  if(imageBytes<=limit)return
- const old=[...seen].filter(([id,time])=>pics.has(id)&&now-time>(force?.25:2.4)).sort((a,b)=>a[1]-b[1])
+ const old=[...seen].filter(([id,time])=>!permanent.has(id)&&!pinned.has(id)&&pics.has(id)&&now-time>(force?.25:2.4)).sort((a,b)=>a[1]-b[1])
  for(const [id] of old){
   const pic=pics.get(id)!
   imageBytes-=pic.width*pic.height*4
@@ -32,7 +36,11 @@ export function load(id:string){
   pics.set(id,im);decoded.add(id);missing.delete(id)
   imageBytes+=im.width*im.height*4
   reclaim()
- }).catch(()=>{missing.add(id);setTimeout(()=>{loads.delete(id);void load(id)},3500)}))
+ }).catch(()=>{
+  missing.add(id)
+  if(substitutes[id])void load(substitutes[id])
+  setTimeout(()=>{loads.delete(id);if(loginArt.includes(id)||pinned.has(id)||now-(seen.get(id)??-10)<6)void load(id)},2400)
+ }))
  return loads.get(id)!
 }
 export const loaded=(id:string)=>pics.has(id)
@@ -41,8 +49,10 @@ export function picture(id:string){
  if(runtime.mobile)seen.set(id,now)
  return pics.get(id)
 }
-export function ready(){return loginArt.filter(id=>decoded.has(id)).length}
-export const failed=()=>Array.from(missing).join(' ')
+export const available=(id:string)=>pics.has(id)||pics.has(substitutes[id])
+export function ready(){return loginArt.filter(id=>decoded.has(id)||available(id)).length}
+export const failed=()=>loginArt.filter(id=>missing.has(id)&&!available(id)&&!decoded.has(id)&&(!substitutes[id]||missing.has(substitutes[id]))).join(' ')
+export const broken=(id:string)=>missing.has(id)&&!available(id)
 export function fit(hd=true){
  const {w,h,width,height,x,y,dpr}=runtime.size()
  scale=Math.min(width/1280,height/720);left=x+(width-1280*scale)/2;top=y+(height-720*scale)/2
