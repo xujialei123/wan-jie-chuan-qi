@@ -1,4 +1,5 @@
-import {c,canvas,now,begin,finish,fit,reset,load,loginArt,ready,failed,bar,backdrop,text,popup,cream,red,gold} from './art.ts'
+import {runtime} from './platform.ts'
+import {c,canvas,now,reclaim,begin,finish,fit,reset,load,loginArt,ready,failed,bar,backdrop,text,popup,cream,red,gold} from './art.ts'
 import {s,beginNetwork,getTime,stop,typing} from './state.ts'
 import {entrance,loading,confirmation} from './entrance.ts'
 import {town,scenes} from './town.ts'
@@ -8,8 +9,8 @@ import {version} from '../shared/protocol.ts'
 import {audio} from './audio.ts'
 import {landscape} from './field.ts'
 import {hud} from './hud.ts'
-const testing=location.search.includes('qa=1')
-if(typeof globalThis.history!=='undefined'&&location.hash?.startsWith('#invite='))globalThis.history.replaceState(null,'',location.pathname+location.search)
+const testing=runtime.qa
+let portrait=false
 import {inventory} from './inventory.ts'
 import {shop,forge} from './shops.ts'
 import {quest,training} from './growth.ts'
@@ -28,7 +29,7 @@ import {hunt,pkHistory,exposure} from './contest.ts'
 import {riftMenu} from './rift.ts'
 import {setHall} from './regalia.ts'
 function scene(){
- if(!s.p)entrance()
+ if(!s.p){if(!runtime.mobile||s.hello)entrance()}
  else if(s.frame){landscape();hud()}
  else town()
  if(s.p&&s.page==='bag')inventory()
@@ -68,7 +69,7 @@ function scene(){
   const width=Math.min(battle?591:925,Math.max(300,v.text.length*21+106))
   popup(battle?542:640,(battle?462:128)+i*43,width,v.text,v.bad?red:cream,21);c.restore()
  })
- if(innerHeight>innerWidth&&!typing()){
+ if(portrait&&!typing()){
   reset();backdrop('#061a27e6')
   text('请将屏幕横过来',640,270,72,gold,'center',true)
   text('关闭手机竖屏锁定，横屏畅玩',640,406,42,cream)
@@ -79,9 +80,10 @@ function draw(){
  begin(t);movement();scene();finish()
  if(testing)canvas.dataset.scene=JSON.stringify({page:s.page,id:s.id,room:s.frame?.mode||'',loc:s.location,
   ready:s.hello,lock:s.frame?.danger?.lock,name:s.p?.name,players:s.town.length,notice:s.notes.map(m=>m.text),version})
- requestAnimationFrame(draw)
+ runtime.frame(draw)
 }
-const resize=()=>fit(s.p?.prefs.hd)
-window.addEventListener('resize',resize)
+const resize=()=>{const {w,h}=runtime.size();portrait=h>w;fit(s.p?.prefs.hd)}
+runtime.resize(resize)
+runtime.memory(()=>reclaim(true))
 for(const v of [...loginArt,scenes[0]])load(v)
-resize();setup();audio();beginNetwork();requestAnimationFrame(draw)
+resize();audio();setup();beginNetwork();runtime.frame(draw)

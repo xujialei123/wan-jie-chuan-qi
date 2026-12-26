@@ -300,7 +300,11 @@ export class Hub{
  frames(){
   for(const r of this.rooms){
    for(const m of r.messages)this.online.get(m.id)?.note(m.text)
-   for(const id of r.dirty)this.refresh(id)
+   for(const id of r.dirty){
+    const u=this.online.get(id),fighter=r.players.get(id)
+    if(u?.room===r&&fighter)u.setProfile(fighter.profile)
+    else this.refresh(id)
+   }
    r.sendFrames(p=>{
     const u=this.online.get(p.id)
     if(u?.link)u.send({t:'frame',f:r.snapshot(p)})

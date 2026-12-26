@@ -29,9 +29,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../../../work/node_modules/ws/lib/constants.js
+// node_modules/ws/lib/constants.js
 var require_constants = __commonJS({
-  "../../../work/node_modules/ws/lib/constants.js"(exports2, module2) {
+  "node_modules/ws/lib/constants.js"(exports2, module2) {
     "use strict";
     var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
     var hasBlob = typeof Blob !== "undefined";
@@ -52,9 +52,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/buffer-util.js
+// node_modules/ws/lib/buffer-util.js
 var require_buffer_util = __commonJS({
-  "../../../work/node_modules/ws/lib/buffer-util.js"(exports2, module2) {
+  "node_modules/ws/lib/buffer-util.js"(exports2, module2) {
     "use strict";
     var { websocketMask, websocketUnmask } = require("http");
     var {
@@ -162,9 +162,9 @@ var require_buffer_util = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/limiter.js
+// node_modules/ws/lib/limiter.js
 var require_limiter = __commonJS({
-  "../../../work/node_modules/ws/lib/limiter.js"(exports2, module2) {
+  "node_modules/ws/lib/limiter.js"(exports2, module2) {
     "use strict";
     var kDone = /* @__PURE__ */ Symbol("kDone");
     var kRun = /* @__PURE__ */ Symbol("kRun");
@@ -212,9 +212,9 @@ var require_limiter = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/permessage-deflate.js
+// node_modules/ws/lib/permessage-deflate.js
 var require_permessage_deflate = __commonJS({
-  "../../../work/node_modules/ws/lib/permessage-deflate.js"(exports2, module2) {
+  "node_modules/ws/lib/permessage-deflate.js"(exports2, module2) {
     "use strict";
     var zlib = require("zlib");
     var bufferUtil = require_buffer_util();
@@ -600,9 +600,9 @@ var require_permessage_deflate = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/validation.js
+// node_modules/ws/lib/validation.js
 var require_validation = __commonJS({
-  "../../../work/node_modules/ws/lib/validation.js"(exports2, module2) {
+  "node_modules/ws/lib/validation.js"(exports2, module2) {
     "use strict";
     var { isUtf8 } = require("buffer");
     var { hasBlob } = require_constants();
@@ -801,9 +801,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/receiver.js
+// node_modules/ws/lib/receiver.js
 var require_receiver = __commonJS({
-  "../../../work/node_modules/ws/lib/receiver.js"(exports2, module2) {
+  "node_modules/ws/lib/receiver.js"(exports2, module2) {
     "use strict";
     var { Writable } = require("stream");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -1470,9 +1470,9 @@ var require_receiver = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/sender.js
+// node_modules/ws/lib/sender.js
 var require_sender = __commonJS({
-  "../../../work/node_modules/ws/lib/sender.js"(exports2, module2) {
+  "node_modules/ws/lib/sender.js"(exports2, module2) {
     "use strict";
     var { Duplex } = require("stream");
     var { randomFillSync } = require("crypto");
@@ -1966,9 +1966,9 @@ var require_sender = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/event-target.js
+// node_modules/ws/lib/event-target.js
 var require_event_target = __commonJS({
-  "../../../work/node_modules/ws/lib/event-target.js"(exports2, module2) {
+  "node_modules/ws/lib/event-target.js"(exports2, module2) {
     "use strict";
     var { kForOnEventAttribute, kListener } = require_constants();
     var kCode = /* @__PURE__ */ Symbol("kCode");
@@ -2195,9 +2195,9 @@ var require_event_target = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/extension.js
+// node_modules/ws/lib/extension.js
 var require_extension = __commonJS({
-  "../../../work/node_modules/ws/lib/extension.js"(exports2, module2) {
+  "node_modules/ws/lib/extension.js"(exports2, module2) {
     "use strict";
     var { tokenChars } = require_validation();
     function push(dest, name, elem) {
@@ -2348,9 +2348,9 @@ var require_extension = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/websocket.js
+// node_modules/ws/lib/websocket.js
 var require_websocket = __commonJS({
-  "../../../work/node_modules/ws/lib/websocket.js"(exports2, module2) {
+  "node_modules/ws/lib/websocket.js"(exports2, module2) {
     "use strict";
     var EventEmitter = require("events");
     var https = require("https");
@@ -3300,9 +3300,9 @@ var require_websocket = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/stream.js
+// node_modules/ws/lib/stream.js
 var require_stream = __commonJS({
-  "../../../work/node_modules/ws/lib/stream.js"(exports2, module2) {
+  "node_modules/ws/lib/stream.js"(exports2, module2) {
     "use strict";
     var WebSocket2 = require_websocket();
     var { Duplex } = require("stream");
@@ -3398,9 +3398,9 @@ var require_stream = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/subprotocol.js
+// node_modules/ws/lib/subprotocol.js
 var require_subprotocol = __commonJS({
-  "../../../work/node_modules/ws/lib/subprotocol.js"(exports2, module2) {
+  "node_modules/ws/lib/subprotocol.js"(exports2, module2) {
     "use strict";
     var { tokenChars } = require_validation();
     function parse(header) {
@@ -3443,9 +3443,9 @@ var require_subprotocol = __commonJS({
   }
 });
 
-// ../../../work/node_modules/ws/lib/websocket-server.js
+// node_modules/ws/lib/websocket-server.js
 var require_websocket_server = __commonJS({
-  "../../../work/node_modules/ws/lib/websocket-server.js"(exports2, module2) {
+  "node_modules/ws/lib/websocket-server.js"(exports2, module2) {
     "use strict";
     var EventEmitter = require("events");
     var http = require("http");
@@ -3861,7 +3861,7 @@ var import_node_http = require("node:http");
 var import_node_fs2 = require("node:fs");
 var import_node_path2 = require("node:path");
 
-// ../../../work/node_modules/ws/wrapper.mjs
+// node_modules/ws/wrapper.mjs
 var import_stream = __toESM(require_stream(), 1);
 var import_extension = __toESM(require_extension(), 1);
 var import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
@@ -4128,8 +4128,8 @@ function describe(k) {
   const known = cache.get(k);
   if (known) return known;
   if (Object.hasOwn(basic, k)) {
-    const [name, icon, q2, weight2, limit, sell, kind, detail] = basic[k];
-    const t2 = { key: k, name, icon, q: q2, weight: weight2, limit, sell, kind, detail, bound: false, upgrade: 0 };
+    const [name, icon, q2, weight2, limit2, sell, kind, detail] = basic[k];
+    const t2 = { key: k, name, icon, q: q2, weight: weight2, limit: limit2, sell, kind, detail, bound: false, upgrade: 0 };
     cache.set(k, t2);
     return t2;
   }
@@ -4228,7 +4228,7 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.13.0";
+var version = "0.14.0";
 
 // shared/wire.ts
 var actors = ["name", "job", "i", "camp", "x", "y", "face", "moving", "hp", "max", "r", "shield", "flash", "stun", "pose", "air", "cast", "dash", "immune", "wind", "charge", "breakTime", "skill", "revive", "ward", "owner", "offline", "slow", "guild", "mark", "crime", "open", "safe", "aura"];
@@ -4378,6 +4378,14 @@ CREATE TABLE admissions(
  source TEXT NOT NULL, created INTEGER NOT NULL
 );
 CREATE INDEX admission_cohort ON admissions(source);
+`, `
+CREATE TABLE wx_accounts(
+ subject TEXT PRIMARY KEY, aid INTEGER NOT NULL UNIQUE REFERENCES accounts, created INTEGER NOT NULL
+);
+CREATE TABLE wx_devices(
+ device TEXT PRIMARY KEY REFERENCES devices(key) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('local','test','wechat')), created INTEGER NOT NULL
+);
 `];
 
 // server/postgres.ts
@@ -4568,20 +4576,26 @@ var Store = class {
   admitted(key) {
     return /^[a-zA-Z0-9_-]{43}$/.test(key) ? this.get("SELECT d.aid FROM devices d JOIN admissions a ON a.device=d.key WHERE d.key=?", digest(key))?.aid : void 0;
   }
-  admit(source, limit) {
-    return this.tx(() => {
-      const count = this.get("SELECT count(*) n FROM admissions WHERE source=?", source).n;
-      check(count < limit, "本批测试名额已满");
-      const session = this.createDevice();
-      this.run("INSERT INTO admissions VALUES(?,?,?)", digest(session.key), source, Date.now());
-      return session;
-    });
+  admit(source, limit2) {
+    return this.tx(() => this.admitDevice(source, limit2));
+  }
+  admitDevice(source, limit2) {
+    check(this.db.isTransaction, "操作需要事务");
+    const count = this.get("SELECT count(*) n FROM admissions WHERE source=?", source).n;
+    check(count < limit2, "本批测试名额已满");
+    const session = this.createDevice();
+    this.run("INSERT INTO admissions VALUES(?,?,?)", digest(session.key), source, Date.now());
+    return session;
   }
   // A new, empty visitor can join the account of another device via an expiring pairing code.
   pair(visitor, owner, key) {
     return this.tx(() => {
       check(visitor !== owner && this.cards(visitor).length === 0, "请在未创建角色的新浏览器接入");
       check(this.device(key) === visitor, "设备已变更，请刷新");
+      if (this.get("SELECT aid FROM wx_accounts WHERE aid=?", visitor)) {
+        check(!this.get("SELECT aid FROM wx_accounts WHERE aid=?", owner), "此账号已有其他微信身份");
+        this.run("UPDATE wx_accounts SET aid=? WHERE aid=?", owner, visitor);
+      }
       this.run("UPDATE devices SET aid=? WHERE key=?", owner, digest(key));
       this.run("DELETE FROM accounts WHERE id=? AND NOT EXISTS(SELECT 1 FROM devices WHERE aid=?)", visitor, visitor);
     });
@@ -4759,8 +4773,11 @@ var Access = class {
     return typeof code === "string" && /^[a-zA-Z0-9_-]{12,64}$/.test(code) && (0, import_node_crypto2.timingSafeEqual)(Buffer.from(this.hash, "hex"), Buffer.from(digest(code), "hex"));
   }
   enroll(db2, code) {
+    return db2.tx(() => this.enrollWithin(db2, code));
+  }
+  enrollWithin(db2, code) {
     check(this.verify(code), "邀请码有误或已失效");
-    return db2.admit(this.hash, this.seats);
+    return db2.admitDevice(this.hash, this.seats);
   }
   async admit(req, res, db2) {
     if (req.method !== "POST" || req.headers.origin !== this.origin) {
@@ -4785,6 +4802,88 @@ var Access = class {
   }
 };
 
+// server/wechat.ts
+var limit = new Throttle();
+var bearer = (r) => r.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1] || "";
+var Wechat = class {
+  constructor(db2, access2, appid = process.env.WJ_WX_APPID, secret = process.env.WJ_WX_SECRET, exchange = fetch) {
+    this.db = db2;
+    this.access = access2;
+    this.appid = appid;
+    this.secret = secret;
+    this.exchange = exchange;
+  }
+  db;
+  access;
+  appid;
+  secret;
+  exchange;
+  get official() {
+    return !!(this.appid?.match(/^wx[0-9a-f]{16}$/) && this.secret && this.access);
+  }
+  device(key, mode) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(key)) return;
+    const row = this.db.get("SELECT d.aid,d.last_seen,m.kind FROM devices d JOIN wx_devices m ON d.key=m.device WHERE d.key=?", digest(key));
+    if (!row || this.access && (row.kind === "local" || !this.db.admitted(key))) return;
+    if (mode !== void 0 && (mode === "wechat" ? !["wechat"].includes(row.kind) : mode !== "test" || row.kind === "wechat")) return;
+    if (row.kind === "wechat" && (!this.official || row.last_seen + 30 * 864e5 < Date.now())) return;
+    return row.aid;
+  }
+  async subject(code) {
+    check(this.official, "微信登录未配置，请使用测试入口");
+    check(typeof code === "string" && code.length >= 6 && code.length <= 256, "微信登录凭据无效");
+    const url = new URL("https://api.weixin.qq.com/sns/jscode2session");
+    url.search = new URLSearchParams({ appid: this.appid, secret: this.secret, js_code: code, grant_type: "authorization_code" }).toString();
+    const response = await this.exchange(url, { signal: AbortSignal.timeout(6e3), redirect: "error" });
+    check(response.ok, "微信登录服务暂不可用");
+    const info = await response.json();
+    check(!info.errcode && typeof info.openid === "string" && info.openid.length > 6 && info.openid.length < 200, "微信登录失败，请重新登录");
+    return digest(this.appid + ":" + info.openid);
+  }
+  async create(data, prior = "") {
+    const db2 = this.db;
+    const aid = this.device(prior, data.mode);
+    if (prior && !aid && data.mode === "test") throw new RuleError("设备已失效，请重新连接");
+    if (aid) {
+      db2.run("UPDATE devices SET last_seen=? WHERE key=?", Date.now(), digest(prior));
+      return { aid, key: prior };
+    }
+    const subject = data.mode === "wechat" ? await this.subject(data.code) : void 0;
+    check(subject || data.mode === "test", "请选择登录方式");
+    return db2.tx(() => {
+      const linked = subject && db2.get("SELECT aid FROM wx_accounts WHERE subject=?", subject);
+      let session;
+      if (linked) {
+        session = db2.createDevice(linked.aid);
+        db2.run("INSERT INTO admissions VALUES(?,?,?)", digest(session.key), "wechat", Date.now());
+      } else {
+        session = this.access ? this.access.enrollWithin(db2, data.invite) : db2.createDevice();
+        if (subject) db2.run("INSERT INTO wx_accounts VALUES(?,?,?)", subject, session.aid, Date.now());
+      }
+      db2.run("INSERT INTO wx_devices VALUES(?,?,?)", digest(session.key), subject ? "wechat" : this.access ? "test" : "local", Date.now());
+      return session;
+    });
+  }
+  async request(req, res) {
+    if (req.method !== "POST") {
+      json(res, 405, { error: "请使用小游戏进入" });
+      return;
+    }
+    const ip = this.access ? clientIP(req) : req.socket.remoteAddress || "";
+    if (!limit.allow(ip, 64)) {
+      json(res, 429, { error: "操作过于频繁，请稍后进入" });
+      return;
+    }
+    try {
+      const data = await readJson(req);
+      const { key } = await this.create(data, bearer(req));
+      json(res, 200, { key });
+    } catch (e) {
+      json(res, 400, { error: e instanceof RuleError ? e.message : "登录暂不可用，请稍后重试" });
+    }
+  }
+};
+
 // server/net.ts
 function localIp(host2) {
   return (0, import_node_net2.isIPv4)(host2) && /^(127\.0\.0\.1$|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host2);
@@ -4801,6 +4900,7 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0", access2) {
     const src = ip.split("."), target = host2.split(".");
     return mask.split(".").every((s, i) => (Number(src[i]) & Number(s)) === (Number(target[i]) & Number(s)));
   };
+  const wxLogin = new Wechat(hub2.db, access2);
   const cached = /* @__PURE__ */ new Map();
   for (const a of ["index.html", "play.js", "admit.html", "admit.js"]) if ((0, import_node_fs2.existsSync)((0, import_node_path2.join)(web, a))) cached.set(a, (0, import_node_fs2.readFileSync)((0, import_node_path2.join)(web, a)));
   const mime = { html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8", wav: "audio/wav", mp3: "audio/mpeg", webp: "image/webp", jpg: "image/jpeg", png: "image/png", woff2: "font/woff2" };
@@ -4812,6 +4912,10 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0", access2) {
     if (!approved(req)) {
       res.writeHead(403);
       res.end();
+      return;
+    }
+    if (req.url === "/api/wx/session") {
+      void wxLogin.request(req, res);
       return;
     }
     if (access2 && req.url === "/api/admit") {
@@ -4872,9 +4976,29 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0", access2) {
     }
   });
   const wss = new import_websocket_server.default({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
+  const tasks = [];
+  let queued = false;
+  function drain() {
+    const until = performance.now() + 6;
+    while (tasks.length) {
+      tasks.shift()();
+      if (performance.now() >= until && tasks.length) {
+        setImmediate(drain);
+        return;
+      }
+    }
+    queued = false;
+  }
+  function schedule(task) {
+    tasks.push(task);
+    if (queued) return;
+    queued = true;
+    setImmediate(drain);
+  }
   app.on("upgrade", (req, socket, head) => {
     const origin = req.headers.origin;
-    if (!approved(req) || req.url !== "/game" || origin !== (access2?.origin || "http://" + authority) || wss.clients.size >= 64) {
+    const mini = req.url === "/wx-game";
+    if (!approved(req) || !mini && (req.url !== "/game" || origin !== (access2?.origin || "http://" + authority)) || wss.clients.size >= 64) {
       socket.destroy();
       return;
     }
@@ -4882,7 +5006,7 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0", access2) {
       socket.destroy();
       return;
     }
-    const key = identity(req, !!access2), aid = access2 ? hub2.db.admitted(key) : hub2.db.device(key);
+    const key = mini ? bearer(req) : identity(req, !!access2), aid = mini ? wxLogin.device(key) : access2 ? hub2.db.admitted(key) : hub2.db.device(key);
     if (!aid) {
       socket.destroy();
       return;
@@ -4898,7 +5022,7 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0", access2) {
         if (ws.bufferedAmount > 131072 && (data.t === "frame" || data.t === "town")) return;
         ws.send(writer.encode(data));
       });
-      let pong = Date.now(), bad = 0;
+      let pong = Date.now(), bad = 0, pending = 0;
       const ping = setInterval(() => {
         if (Date.now() - pong > 32e3) ws.terminate();
         else if (ws.readyState === import_websocket.default.OPEN) ws.ping();
@@ -4909,23 +5033,32 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0", access2) {
           ws.close(1003);
           return;
         }
-        try {
-          hub2.dispatch(l, JSON.parse(buf.toString()));
-        } catch (e) {
-          if (e instanceof RuleError) {
-            l.toast(e.message, true);
-          } else if (e instanceof SyntaxError) {
-            if (++bad > 4) ws.close(1008);
-          } else {
-            console.error("指令错误", e);
-            l.toast("操作未完成，请重试", true);
-          }
+        if (pending >= 80 || tasks.length >= 1536) {
+          ws.close(1013, "busy");
+          return;
         }
+        pending++;
+        schedule(() => {
+          pending--;
+          if (l.closed) return;
+          try {
+            hub2.dispatch(l, JSON.parse(buf.toString()));
+          } catch (e) {
+            if (e instanceof RuleError) {
+              l.toast(e.message, true);
+            } else if (e instanceof SyntaxError) {
+              if (++bad > 4) ws.close(1008);
+            } else {
+              console.error("指令错误", e);
+              l.toast("操作未完成，请重试", true);
+            }
+          }
+        });
       });
       ws.on("error", () => ws.terminate());
       ws.on("close", () => {
         clearInterval(ping);
-        hub2.close(l);
+        if (hub2.db.available) hub2.close(l);
       });
     });
   });
@@ -9311,7 +9444,11 @@ var Hub = class {
   frames() {
     for (const r of this.rooms) {
       for (const m of r.messages) this.online.get(m.id)?.note(m.text);
-      for (const id of r.dirty) this.refresh(id);
+      for (const id of r.dirty) {
+        const u = this.online.get(id), fighter = r.players.get(id);
+        if (u?.room === r && fighter) u.setProfile(fighter.profile);
+        else this.refresh(id);
+      }
       r.sendFrames((p) => {
         const u = this.online.get(p.id);
         if (u?.link) u.send({ t: "frame", f: r.snapshot(p) });

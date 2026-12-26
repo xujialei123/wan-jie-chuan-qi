@@ -2,7 +2,6 @@
 	admin off
 	persist_config off
 	auto_https disable_redirects
-	default_sni {$WJ_SITE}
 	servers {
 		protocols h1 h2
 		timeouts {
@@ -14,14 +13,19 @@
 	}
 }
 
-https://{$WJ_SITE} {
+https://{$WJ_SITE}, https://www.{$WJ_SITE} {
 	tls {
+		client_auth {
+			mode require_and_verify
+			trust_pool file {$WJ_TEST_CA}
+		}
 		issuer acme {
 			dir https://acme-v02.api.letsencrypt.org/directory
-			profile shortlived
 			disable_http_challenge
 		}
 	}
+	@alias host www.{$WJ_SITE}
+	redir @alias https://{$WJ_SITE}{uri} 308
 	request_body {
 		max_size 32KB
 	}

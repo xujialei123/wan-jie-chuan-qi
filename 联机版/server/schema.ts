@@ -93,4 +93,12 @@ CREATE TABLE admissions(
  source TEXT NOT NULL, created INTEGER NOT NULL
 );
 CREATE INDEX admission_cohort ON admissions(source);
+`, `
+CREATE TABLE wx_accounts(
+ subject TEXT PRIMARY KEY, aid INTEGER NOT NULL UNIQUE REFERENCES accounts, created INTEGER NOT NULL
+);
+CREATE TABLE wx_devices(
+ device TEXT PRIMARY KEY REFERENCES devices(key) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('local','test','wechat')), created INTEGER NOT NULL
+);
 `]

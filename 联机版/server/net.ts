@@ -8,6 +8,7 @@ import {version} from '../shared/protocol.ts'
 import {Writer} from '../shared/wire.ts'
 import {isIPv4} from 'node:net'
 import {Access,identity,setIdentity,clientIP} from './access.ts'
+import {Wechat,bearer} from './wechat.ts'
 export function localIp(host:string){
  return isIPv4(host)&&/^(127\.0\.0\.1$|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
 }
@@ -24,6 +25,7 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
   const src=ip.split('.'),target=host.split('.')
   return mask.split('.').every((s,i)=>(Number(src[i])&Number(s))===(Number(target[i])&Number(s)))
  }
+ const wxLogin=new Wechat(hub.db,access)
  const cached=new Map<string,Buffer>()
  // Freeze the HTML and browser bundle for a given running server. Local rebuilds must not mix two protocol versions.
  for(const a of ['index.html','play.js','admit.html','admit.js'])if(existsSync(join(web,a)))cached.set(a,readFileSync(join(web,a)))
@@ -34,6 +36,7 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
   res.setHeader("Referrer-Policy","no-referrer")
   res.setHeader("Content-Security-Policy","default-src 'self'; connect-src 'self' "+(access?'wss://'+access.authority:'ws://'+authority)+"; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-ancestors 'none'; base-uri 'none'")
   if(!approved(req)){res.writeHead(403);res.end();return}
+  if(req.url==='/api/wx/session'){void wxLogin.request(req,res);return}
   if(access&&req.url==='/api/admit'){void access.admit(req,res,hub.db);return}
   if(!['GET','HEAD'].includes(req.method||'')){res.writeHead(405);res.end();return}
   const path=(req.url||'/').split('?')[0]
@@ -69,11 +72,29 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
   }catch(e){if(main)console.error('读取入口失败',e);res.writeHead(404);res.end()}
  })
  const wss=new WebSocketServer({noServer:true,maxPayload:8192,perMessageDeflate:false})
+ // One ordered queue for all sockets. Return to the game clock between batches of
+ // expensive database requests, without reordering two offers or competing buyers.
+ const tasks:(()=>void)[]=[]
+ let queued=false
+ function drain(){
+  const until=performance.now()+6
+  while(tasks.length){
+   tasks.shift()!()
+   if(performance.now()>=until&&tasks.length){setImmediate(drain);return}
+  }
+  queued=false
+ }
+ function schedule(task:()=>void){
+  tasks.push(task)
+  if(queued)return
+  queued=true;setImmediate(drain)
+ }
  app.on('upgrade',(req,socket,head)=>{
   const origin=req.headers.origin
-  if(!approved(req)||req.url!=='/game'||origin!==(access?.origin||'http://'+authority)||wss.clients.size>=64){socket.destroy();return}
+  const mini=req.url==='/wx-game'
+  if(!approved(req)||!mini&&(req.url!=='/game'||origin!==(access?.origin||'http://'+authority))||wss.clients.size>=64){socket.destroy();return}
   if(access&&!access.rate.allow('connect:'+clientIP(req),120)){socket.destroy();return}
-  const key=identity(req,!!access),aid=access?hub.db.admitted(key):hub.db.device(key)
+  const key=mini?bearer(req):identity(req,!!access),aid=mini?wxLogin.device(key):access?hub.db.admitted(key):hub.db.device(key)
   if(!aid){socket.destroy();return}
   wss.handleUpgrade(req,socket,head,ws=>{
    const writer=new Writer()
@@ -83,7 +104,7 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
     if(ws.bufferedAmount>131072&&(data.t==='frame'||data.t==='town'))return
     ws.send(writer.encode(data))
    })
-   let pong=Date.now(),bad=0
+   let pong=Date.now(),bad=0,pending=0
    const ping=setInterval(()=>{
     if(Date.now()-pong>32000)ws.terminate()
     else if(ws.readyState===WebSocket.OPEN)ws.ping()
@@ -91,15 +112,21 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
    ws.on('pong',()=>pong=Date.now())
    ws.on('message',(buf,binary)=>{
     if(binary){ws.close(1003);return}
-    try{hub.dispatch(l,JSON.parse(buf.toString()))}
-    catch(e){
-     if(e instanceof RuleError){l.toast(e.message,true)}
-     else if(e instanceof SyntaxError){if(++bad>4)ws.close(1008)}
-     else{console.error('指令错误',e);l.toast('操作未完成，请重试',true)}
-    }
+    if(pending>=80||tasks.length>=1536){ws.close(1013,'busy');return}
+    pending++
+    schedule(()=>{
+     pending--
+     if(l.closed)return
+     try{hub.dispatch(l,JSON.parse(buf.toString()))}
+     catch(e){
+      if(e instanceof RuleError){l.toast(e.message,true)}
+      else if(e instanceof SyntaxError){if(++bad>4)ws.close(1008)}
+      else{console.error('指令错误',e);l.toast('操作未完成，请重试',true)}
+     }
+    })
    })
    ws.on('error',()=>ws.terminate())
-   ws.on('close',()=>{clearInterval(ping);hub.close(l)})
+   ws.on('close',()=>{clearInterval(ping);if(hub.db.available)hub.close(l)})
   })
  })
  let logic:NodeJS.Timeout,town:NodeJS.Timeout

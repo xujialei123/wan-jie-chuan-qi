@@ -11,7 +11,7 @@ assert.ok(!fs.existsSync(file),'Destination already exists')
 const allow=[
  'dist/serve.cjs','dist/pg.cjs','dist/pg-LICENSES.txt','dist/ws-LICENSE.txt',
  'public/play.js','public/index.html','public/admit.html','public/admit.js',
- 'deploy/pg-backup.cjs','deploy/wanjie.service','deploy/wanjie-edge.service','deploy/Caddyfile','deploy/prepare.sh','deploy/activate.sh'
+ 'deploy/pg-backup.cjs','deploy/wanjie.service','deploy/wanjie-edge.service','deploy/Caddyfile','deploy/closed-http.conf','deploy/prepare.sh','deploy/activate.sh'
 ]
 for(const sub of ['art','audio']){
  for(const entry of fs.readdirSync('public/'+sub).sort()){

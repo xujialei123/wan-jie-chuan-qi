@@ -1,9 +1,9 @@
-import {version} from '../shared/protocol.ts'
+import {runtime} from './platform.ts'
 import {colors, quality} from '../shared/loot.ts'
 import {describe} from '../shared/model.ts'
 import {clamp} from '../shared/ground.ts'
 
-export const canvas=document.querySelector('canvas')!,c=canvas.getContext('2d',{alpha:false})!
+export const canvas=runtime.canvas,c=canvas.getContext('2d',{alpha:false})!
 export const cream='#fff5db',pale='#b2cad0',gold='#efce8b',sand='#b49256',jade='#81eed8',muted='#859da7',red='#ff9683',ink='#081a23',night='#061622',pi=Math.PI
 export let left=0,top=0,scale=1,now=0
 let ratio=1
@@ -12,26 +12,41 @@ const loads=new Map<string,Promise<void>>()
 const missing=new Set<string>()
 export const loginArt=['bg','main','team','icons','treasure','arts','menu','ascended','faces']
 export const combatArt=['ready','citizens','ascendMotion','map','tide','units','atk','casts','hero','steps','props','deep','atlas','wildprops','guardians','sigils','legacyCast','legacyStep','deities','spells','calamities','deepfaces','omens']
+const decoded=new Set<string>(),seen=new Map<string,number>()
+let imageBytes=0,limit=108*1024*1024
+export function reclaim(force=false){
+ if(!runtime.mobile)return
+ if(force)limit=72*1024*1024
+ if(imageBytes<=limit)return
+ const old=[...seen].filter(([id,time])=>pics.has(id)&&now-time>(force?.25:2.4)).sort((a,b)=>a[1]-b[1])
+ for(const [id] of old){
+  const pic=pics.get(id)!
+  imageBytes-=pic.width*pic.height*4
+  pics.delete(id);loads.delete(id);seen.delete(id)
+  if(imageBytes<=limit)break
+ }
+}
 export function load(id:string){
- if(!loads.has(id))loads.set(id,new Promise<void>((complete)=>{
-  const im=new Image()
-  im.onload=()=>{pics.set(id,im);complete()}
-  im.onerror=()=>{missing.add(id);complete()}
-  im.src='/art/'+id+'.webp?v='+version
- }))
+ if(runtime.mobile)seen.set(id,now)
+ if(!loads.has(id))loads.set(id,runtime.image(id).then(im=>{
+  pics.set(id,im);decoded.add(id);missing.delete(id)
+  imageBytes+=im.width*im.height*4
+  reclaim()
+ }).catch(()=>{missing.add(id);setTimeout(()=>{loads.delete(id);void load(id)},3500)}))
  return loads.get(id)!
 }
 export const loaded=(id:string)=>pics.has(id)
 export function picture(id:string){
  if(!pics.has(id)){load(id);return undefined}
+ if(runtime.mobile)seen.set(id,now)
  return pics.get(id)
 }
-export function ready(){return loginArt.filter(loaded).length}
+export function ready(){return loginArt.filter(id=>decoded.has(id)).length}
 export const failed=()=>Array.from(missing).join(' ')
 export function fit(hd=true){
- const w=innerWidth,h=innerHeight
- scale=Math.min(w/1280,h/720);left=(w-1280*scale)/2;top=(h-720*scale)/2
- ratio=Math.min(devicePixelRatio||1,(hd?2:1.04)/scale)
+ const {w,h,width,height,x,y,dpr}=runtime.size()
+ scale=Math.min(width/1280,height/720);left=x+(width-1280*scale)/2;top=y+(height-720*scale)/2
+ ratio=Math.min(dpr,(hd?2:1.04)/scale)
  canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality=hd?'high':'medium'
 }
@@ -46,8 +61,9 @@ export function find(x:number,y:number){
 }
 export function reset(){buttons=[]}
 export function rawPoint(x:number,y:number){return {x:(x-left)/scale,y:(y-top)/scale}}
-const qa=location.search.includes('qa=1')
+const qa=runtime.qa
 export function begin(t:number){
+ if(runtime.mobile&&Math.floor(t)!==Math.floor(now))reclaim()
  reset();now=t
  c.setTransform(1,0,0,1,0,0)
  c.fillStyle='#061521';c.fillRect(0,0,canvas.width,canvas.height)

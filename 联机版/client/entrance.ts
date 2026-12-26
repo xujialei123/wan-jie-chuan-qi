@@ -1,7 +1,8 @@
-import {c,now,background,rect,text,rule,fade,icon,hit,btn,cream,jade,gold,motes,bar,gem,box,left,top,scale,pale,ready,failed,loginArt,reset,backdrop,plate} from './art.ts'
+import {runtime} from './platform.ts'
+import {c,now,background,image,light,loaded,rect,text,rule,fade,icon,hit,btn,cream,jade,gold,motes,bar,gem,box,left,top,scale,pale,ready,failed,loginArt,reset,backdrop,plate} from './art.ts'
 import {level,realms} from '../shared/model.ts'
 import {jobs} from '../shared/data.ts'
-import {s,edit,send,playCard,newCharacter} from './state.ts'
+import {s,edit,send,playCard,newCharacter,connect} from './state.ts'
 import {portrait,full} from './sprites.ts'
 
 const pick=(a:string[])=>a[Math.floor(Math.random()*a.length)]
@@ -54,7 +55,7 @@ function revisit(){
  })
  if(s.heroes.length<4)btn(742,140+s.heroes.length*100,457,75,'＋  创建新角色',()=>{s.creating=true;s.name='';s.job=0},'soft')
  btn(796,578,349,75,s.waiting?'正在进入':'进 入 万 界',proceed,s.waiting?'dim':'hot',30)
- text('本机访客  ·  角色与物品已保存在服务器',972,685,18,pale)
+ text(runtime.accountLabel+'  ·  角色与物品已保存在服务器',972,685,18,pale)
 }
 export function entrance(){
  const i=s.creating?s.job:s.heroes[s.selected]?.job||0
@@ -73,13 +74,36 @@ export function entrance(){
  if(s.creating)choose();else revisit()
 }
 export function loading(){
- reset();backdrop('#061521dd')
+ reset()
+ if(runtime.mobile&&!s.p){
+  const a=left/scale,b=top/scale
+  background('bg')
+  fade(-a,-b,1280+a*2,720+b*2,['#091d3424','#13264104','#091e38cf','#071528f5','#091c31e8'])
+  full(0,346,755+Math.sin(now*1.6)*2,709)
+  fade(-a,512,1280+a*2,208+b,['#040a2100','#071527cf'],true)
+  light(882,228,310,'#34717a47',.55);motes(30,23)
+  image('title',598,111,605,202)
+  if(!loaded('title'))text('万 界 传 奇',900,223,69,cream,'center',true)
+  text('山  海  卷    ·    遗  失  的  时  辰',901,351,25,'#c4f4ed')
+  const tt=s.connectionError||(s.mismatch?'山海有新章，请重新载入':failed()?'画卷未能载入，请检查网络':s.retry?'与服务器断开，正在重新连接…':'正在展开山海长卷…')
+  text(tt,901,425,24,'#d7e5f4','center',false,605)
+  if(s.connectionError||s.retry>2||failed()||s.mismatch){
+   const label=s.connectionError?s.connectionError.includes('邀请码')?'输入邀请码':'重新连接':'重新载入'
+   box(727,476,348,74,'#81ebce','#c1ffed',18)
+   text(label,901,513,31,'#073e42')
+   hit(727,476,348,74,label,s.connectionError?connect:runtime.reload)
+  }else bar(732,502,338,7,(s.hello?1:.7)*ready()/loginArt.length,'#65cdb7')
+  text(runtime.accountLabel+'   ·   封闭测试',900,641,22,'#adc7cf')
+  return
+ }
+ backdrop('#061521cb')
  const error=failed(),v=ready()/loginArt.length
  text('万 界 传 奇',640,276,66,cream,'center',true)
  rule(402,337,476)
- if(!s.mismatch&&!error)bar(470,382,340,6,s.hello?v:.7*v,'#65cdb7')
- text(s.mismatch?'山海有新章，请刷新游戏':error?'画卷未能载入，请检查网络':s.retry?'与服务器断开，正在重新连接…':s.hello?'正在展开山海长卷…':'正在连接局域网…',640,436,24,gold)
- if(s.retry>2||error||s.mismatch)btn(533,490,214,58,'重新载入',()=>location.reload(),'hot')
+ if(!s.mismatch&&!s.connectionError&&!error)bar(470,382,340,6,s.hello?v:.7*v,'#65cdb7')
+ text(s.connectionError||(s.mismatch?'山海有新章，请刷新游戏':error?'画卷未能载入，请检查网络':s.retry?'与服务器断开，正在重新连接…':s.hello?'正在展开山海长卷…':'正在连接服务器…'),640,436,24,gold,'center',false,1090)
+ if(s.connectionError)btn(533,490,214,58,s.connectionError.includes('邀请码')?'输入邀请码':'重新连接',connect,'hot')
+ else if(s.retry>2||error||s.mismatch)btn(533,490,214,58,'重新载入',runtime.reload,'hot')
 }
 export function confirmation(){
  if(!s.alert)return

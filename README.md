@@ -59,6 +59,8 @@ npm test
 npm run art
 npm run build
 npm run screen
+npm run wx
+npm run test:wx
 node tests/browser.cjs atlas
 node tests/browser.cjs stories
 node tests/browser.cjs legacy
@@ -78,5 +80,7 @@ npm start
 测试使用隔离库，浏览器脚本会覆盖「联机版/验证」下同名截图。可用 CHROME 环境变量指定本机 Chromium 可执行文件。构建脚本输出浏览器包和独立服务端。开发构建后须在无进行中战斗和交易时重启，在线服务保留启动时的 HTML 与脚本快照。
 
 ## 版本边界
+
+微信联机版独立构建、平台配置及已测边界见 [微信联机版](联机版/微信联机版.md)。
 
 [设计资料](设计) 覆盖长期目标。根目录「微信工程」对应早期单机验证版，使用游客配置。局域网浏览器联机与正式微信游戏登录、真机验收和上线是不同的验证阶段。

@@ -1,3 +1,5 @@
+import {runtime} from './platform.ts'
+import type {GameSocket} from './ports.ts'
 import type {PkHistory} from '../shared/outlaw.ts'
 import type {RecordEntry} from '../shared/fates.ts'
 import type {Report} from '../shared/protocol.ts'
@@ -12,23 +14,9 @@ import {now,fit,combatArt,load} from './art.ts'
 export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'rift'|'exposure'|'pkHistory'|'sets'
 const emptySoc=():Society=>({members:[],friends:[],blocked:[],party:null,inbox:[],deal:null,guilds:[],clan:[]})
 type Question={title:string,body:string,yes:string,accept:()=>void}
-const entry=document.getElementById('entry')!, field=document.getElementById('field') as HTMLInputElement
-let finishInput:((value:string)=>void)|undefined
-export const typing=()=>!entry.hidden
-export function cancelInput(){
- if(!typing())return
- entry.hidden=true;field.blur();finishInput=undefined
-}
-entry.querySelector('button')!.onclick=cancelInput
-entry.querySelector('form')!.onsubmit=e=>{
- e.preventDefault()
- const s=field.value.trim(),go=finishInput
- cancelInput();go?.(s)
-}
+export const typing=runtime.typing,cancelInput=runtime.cancel
 export function edit(title:string,initial:string,max:number,go:(s:string)=>void,numeric=false){
- stop();entry.hidden=false;entry.querySelector('label')!.textContent=title
- field.inputMode=numeric?'numeric':'text';field.value=initial;field.maxLength=max;finishInput=go
- field.focus();field.select()
+ stop();runtime.edit(title,initial,max,go,numeric)
 }
 export function numberBox(title:string,n:number,min:number,max:number,go:(n:number)=>void){
  edit(title+'  ·  '+min+' 至 '+max,String(n),String(max).length,s=>{
@@ -38,7 +26,8 @@ export function numberBox(title:string,n:number,min:number,max:number,go:(n:numb
  },true)
 }
 class Session{
- socket?:WebSocket
+ socket?:GameSocket
+ connectionError=''
  connected=false; retry=0; seq=0; delay=0; hello=false; mismatch=false; waiting=false
  heroes:HeroCard[]=[]; job=0; selected=0; creating=true;name=''; changed=0
  p?:Profile
@@ -78,9 +67,9 @@ export function ask(title:string,body:string,yes:string,accept:()=>void){
 }
 export function send(t:string,data:Record<string,unknown>={}){
  const ws=s.socket
- if(!ws||ws.readyState!==WebSocket.OPEN)return
+ if(!ws||ws.readyState!==1)return
  const seq=++s.seq
- const rid=['item','prefs','stall','travel','roam','gather','offering','fate','errand'].includes(t)?Date.now().toString(36)+'_'+seq+'_'+crypto.getRandomValues(new Uint32Array(2)).join('_'):undefined
+ const rid=['item','prefs','stall','travel','roam','gather','offering','fate','errand'].includes(t)?Date.now().toString(36)+'_'+seq+'_'+runtime.nonce():undefined
  ws.send(JSON.stringify({...data,t,seq,rid}))
 }
 export function item(act:string,d:Record<string,unknown>={}){send('item',{act,...d})}
@@ -122,8 +111,9 @@ function clear(){
  stop();s.walkEvent=-1;s.p=undefined;s.soc=emptySoc();s.frame=s.previous=undefined;s.town=[];s.was=[];s.fx=[];s.chats=[];s.list=[];s.logs=[];s.board=undefined
  s.name=s.code='';s.fates={};s.channel='world';s.selected=0;s.notes=[];s.waiting=false;s.targetId=0;s.zone=s.hard=0;close()
 }
-export const getTime=()=>performance.now()*.001
-export const events=new EventTarget()
+export const getTime=()=>runtime.now()*.001
+const listeners=new Set<(message:Packet)=>void>()
+export const onPacket=(fn:(message:Packet)=>void)=>listeners.add(fn)
 function sync(message:Packet){
  switch(message.t){
  case 'hello':{
@@ -145,7 +135,7 @@ function sync(message:Packet){
   s.p=message.p;s.waiting=false
   if(fresh){
    close();s.location=message.p.counts.place||0
-   for(const a of combatArt)load(a)
+   if(!runtime.mobile)for(const a of combatArt)load(a)
   }
   break
  }
@@ -186,16 +176,18 @@ function sync(message:Packet){
   break
  }
  }
- events.dispatchEvent(new CustomEvent('packet',{detail:message}))
+ for(const fn of listeners)fn(message)
 }
 export function connect(){
- const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/game')
+ s.connectionError=''
+ const ws=runtime.connect()
  s.socket=ws;s.seq=0
  const reader=new Reader()
  ws.onmessage=e=>{if(s.socket===ws)sync(reader.decode(e.data))}
- ws.onclose=()=>{
+ ws.onclose=reason=>{
   if(s.socket!==ws)return
   s.connected=false;s.hello=false;s.active=s.id||s.active;clear()
+  if(runtime.mobile&&reason){s.connectionError=reason;return}
   const t=Math.min(5,.45*2**Math.min(4,s.retry++))
   setTimeout(connect,t*1000)
  }

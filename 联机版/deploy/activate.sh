@@ -11,10 +11,18 @@ test -f "$next/public/play.js"
 test -f "$next/public/admit.html"
 test -f /etc/wanjie/game.env
 test "$(realpath "$next")" = "$next"
-current=$(readlink -f "$dir/current" || true)
+current=''
+if [[ -L "$dir/current" ]]; then
+ current=$(readlink -e "$dir/current")
+ [[ "$current" =~ ^/opt/wanjie/releases/[0-9]+\.[0-9]+\.[0-9]+$ ]]
+ test -f "$current/dist/serve.cjs"
+elif [[ -e "$dir/current" ]]; then
+ echo "Current path is not a release link." >&2
+ exit 1
+fi
 status=http://127.0.0.1:18080/health
 # Keep the old binary and verify an online backup before the handoff.
-if [[ -f "$current/dist/serve.cjs" ]]; then
+if [[ -n "$current" ]]; then
  if systemctl is-active --quiet wanjie.service; then
   curl -fsS --max-time 4 "$status" | /usr/local/bin/node -e 'const h=JSON.parse(require("fs").readFileSync(0));if(h.active||h.online!==0){console.error("Players online. Not switching.");process.exit(1)}'
  fi
@@ -41,8 +49,10 @@ done
 # Only additive migrations may be handed back to an older binary. An incompatible schema
 # is rejected by the Store on startup; recover it into a fresh database for inspection.
 systemctl stop wanjie.service
-if [[ -f "$current/dist/serve.cjs" ]];then
+if [[ -n "$current" && "$current" != "$next" ]];then
  activate "$current"
  systemctl start wanjie.service
+elif [[ -z "$current" && -L "$dir/current" && "$(readlink "$dir/current")" = "$next" ]]; then
+ unlink "$dir/current"
 fi
 exit 1

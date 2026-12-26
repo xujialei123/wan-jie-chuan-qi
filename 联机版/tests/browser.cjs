@@ -66,7 +66,7 @@ async function run(){
  const mode=process.argv[2]
  if(mode){
   assert.match(mode,/^[a-z0-9-]+$/)
-  await require('./ui-'+mode+'.cjs')({a,z,db,hub,client,until,wait,assert,errors})
+  await require('./ui-'+mode+'.cjs')({a,z,db,hub,base,client,until,wait,assert,errors})
   assert.deepEqual(errors,[])
   return
  }

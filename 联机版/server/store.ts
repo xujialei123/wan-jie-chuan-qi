@@ -78,19 +78,25 @@ export class Store{
   return /^[a-zA-Z0-9_-]{43}$/.test(key)?this.get<{aid:number}>('SELECT d.aid FROM devices d JOIN admissions a ON a.device=d.key WHERE d.key=?',digest(key))?.aid:undefined
  }
  admit(source:string,limit:number){
-  return this.tx(()=>{
+  return this.tx(()=>this.admitDevice(source,limit))
+ }
+ admitDevice(source:string,limit:number){
+   check(this.db.isTransaction,'操作需要事务')
    const count=this.get<{n:number}>('SELECT count(*) n FROM admissions WHERE source=?',source)!.n
    check(count<limit,'本批测试名额已满')
    const session=this.createDevice()
    this.run('INSERT INTO admissions VALUES(?,?,?)',digest(session.key),source,Date.now())
    return session
-  })
  }
  // A new, empty visitor can join the account of another device via an expiring pairing code.
  pair(visitor:number,owner:number,key:string){
   return this.tx(()=>{
    check(visitor!==owner&&this.cards(visitor).length===0,"请在未创建角色的新浏览器接入")
    check(this.device(key)===visitor,"设备已变更，请刷新")
+   if(this.get("SELECT aid FROM wx_accounts WHERE aid=?",visitor)){
+    check(!this.get("SELECT aid FROM wx_accounts WHERE aid=?",owner),'此账号已有其他微信身份')
+    this.run("UPDATE wx_accounts SET aid=? WHERE aid=?",owner,visitor)
+   }
    this.run("UPDATE devices SET aid=? WHERE key=?",owner,digest(key))
    this.run("DELETE FROM accounts WHERE id=? AND NOT EXISTS(SELECT 1 FROM devices WHERE aid=?)",visitor,visitor)
   })

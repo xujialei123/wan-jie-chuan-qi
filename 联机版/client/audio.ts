@@ -1,5 +1,7 @@
-import {s,events} from './state.ts'
-import {version,type Packet,type Visual,type BattleFrame} from '../shared/protocol.ts'
+import {runtime} from './platform.ts'
+import type {Hand} from './ports.ts'
+import {s,onPacket} from './state.ts'
+import {type Visual,type BattleFrame} from '../shared/protocol.ts'
 import {dist,clamp} from '../shared/ground.ts'
 import {canvas,rawPoint,find} from './art.ts'
 
@@ -11,12 +13,12 @@ type Track={name:Loop,node:AudioBufferSourceNode,gain:GainNode}
 const loops={music:undefined,water:undefined} as Record<'music'|'water',Track|undefined>
 let ctx:AudioContext|undefined,bus:GainNode|undefined
 const assets=new Map<AudioID,AudioBuffer>(),last=new Map<Cue,number>(),jobs=new Map<AudioID,Promise<void>>()
-const enabled=()=>!!ctx&&ctx.state==='running'&&!document.hidden
+const enabled=()=>!!ctx&&ctx.state==='running'&&!runtime.hidden()
 const intervals:Partial<Record<Cue,number>>={tap:.06,bag:.24,relic:1.2,lotus:.49,tide:.83,ice:.18,fire:.44,hurt:.28,crash:.43,roar:3.7,forge:.38}
-const paths=(id:AudioID)=>'/audio/'+id+((cues as readonly string[]).includes(id)?'.wav':'.mp3')+'?v='+version
+const paths=(id:AudioID)=>id+((cues as readonly string[]).includes(id)?'.wav':'.mp3')
 let count=0,current='',settled='',voices=0
 let warnings=new Set<number>()
-const qa=location.search.includes('qa=1')
+const qa=runtime.qa
 const played:Partial<Record<Cue,number>>={}
 function trace(name:string){
  if(qa)canvas.dataset.sound=JSON.stringify({name,played:count,playedById:played,loaded:assets.size,ctx:ctx?.state,music:loops.music?.name,water:loops.water?.name,voices,level:s.p?.prefs.volume})
@@ -24,8 +26,7 @@ function trace(name:string){
 function preload(id:AudioID){
  if(!ctx||assets.has(id)||jobs.has(id))return
  const audio=ctx
- const pending=fetch(paths(id)).then(r=>{if(!r.ok)throw Error('audio');return r.arrayBuffer()})
-  .then(b=>audio.decodeAudioData(b)).then(data=>{assets.set(id,data);mix();trace(id)})
+ const pending=runtime.clip(audio,paths(id)).then(data=>{assets.set(id,data);mix();trace(id)})
   .catch(()=>{setTimeout(()=>jobs.delete(id),30000)})
  jobs.set(id,pending)
 }
@@ -55,12 +56,12 @@ function mix(){
  if(!ctx||!bus)return
  const p=s.p?.prefs,f=s.frame,room=!!f,town=s.location
  const currentVolume=p?.volume??52
- const muted=document.hidden||!s.connected
+ const muted=runtime.hidden()||!s.connected
  bus.gain.setTargetAtTime((muted?0:currentVolume/100)*(f?.paused?.37:1),ctx.currentTime,.028)
  const force=room&&f.mode!=='field'
  const fighting=room&&!f.outcome&&(force||!!f.actors.find(a=>a.i>=0&&a.cast&&s.hero&&dist(s.hero,a)<580))
- if(fighting)engaged=performance.now()+9000
- const battle=room&&!f.outcome&&engaged>performance.now()
+ if(fighting)engaged=runtime.now()+9000
+ const battle=room&&!f.outcome&&engaged>runtime.now()
  const song=!currentVolume||p?.music===false||p?.musicVolume===0?undefined:battle?'raid':'peace'
  fadeTrack('music',song,(p?.musicVolume??48)/100*(battle?.52:.47))
  const air=currentVolume&&p?.ambience&&s.id&&!force?(town===2?'shore':town!==4?'grove':undefined):undefined
@@ -71,9 +72,8 @@ let engaged=0,here=-1
 async function start(){
  try{
   if(!ctx){
-   const AudioClass=window.AudioContext||(window as any).webkitAudioContext
-   if(!AudioClass)return
-   const c:AudioContext=ctx=new AudioClass()
+   const c=runtime.audio();if(!c)return
+   ctx=c
    bus=c.createGain();bus.gain.value=0
    if(c.createDynamicsCompressor){
     const limit=c.createDynamicsCompressor()
@@ -83,7 +83,7 @@ async function start(){
    for(const cue of cues)preload(cue)
    mix()
   }
-  if(ctx.state==='suspended'&&!document.hidden)await ctx.resume()
+  if(ctx.state==='suspended'&&!runtime.hidden())await ctx.resume()
  }catch{}
 }
 function play(name:Cue,volume:number,speed=1,pan=0){
@@ -142,23 +142,21 @@ function packet(f:BattleFrame){
  for(const e of f.fx)if(e.type==='loot'&&e.r>=3)cue(e)
  for(const e of f.fx)if(e.type!=='loot'||e.r<3)cue(e)
 }
-function gesture(e:PointerEvent){
+function gesture(e:Hand){
  void start()
- if(e.target!==canvas)return
- const q=rawPoint(e.clientX,e.clientY),a=find(q.x,q.y)
+ const q=rawPoint(e.x,e.y),a=find(q.x,q.y)
  if(a&&!['摇杆','地面'].includes(a.name)&&(!s.frame||s.page||s.frame.outcome))play('tap',.25,.95+.09*Math.random())
 }
 export function audio(){
- document.addEventListener('pointerdown',gesture,{capture:true})
- document.addEventListener('keydown',start,{capture:true})
- document.addEventListener('visibilitychange',()=>{
+ runtime.down(gesture,true)
+ runtime.keys(false,start,true)
+ runtime.visibility(()=>{
   mix()
-  if(document.hidden&&ctx?.state==='running')void ctx.suspend().catch(()=>{})
-  else if(!document.hidden&&ctx)void start()
+  if(runtime.hidden()&&ctx?.state==='running')void Promise.resolve(ctx.suspend()).catch(()=>{})
+  else if(!runtime.hidden()&&ctx)void start()
  })
  setInterval(()=>{if(ctx)mix()},750)
- events.addEventListener('packet',e=>{
-  const m=(e as CustomEvent<Packet>).detail
+ onPacket(m=>{
   if(m.t==='profile'||m.t==='reset'||m.t==='hello')mix()
   if(m.t==='town'&&(current||s.location!==here)){current='';here=s.location;mix()}
   if(m.t==='frame')packet(m.f)

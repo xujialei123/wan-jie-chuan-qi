@@ -58,8 +58,11 @@ export class Access{
   return typeof code==='string'&&/^[a-zA-Z0-9_-]{12,64}$/.test(code)&&timingSafeEqual(Buffer.from(this.hash,'hex'),Buffer.from(digest(code),'hex'))
  }
  enroll(db:Store,code:unknown){
+  return db.tx(()=>this.enrollWithin(db,code))
+ }
+ enrollWithin(db:Store,code:unknown){
   check(this.verify(code),'邀请码有误或已失效')
-  return db.admit(this.hash,this.seats)
+  return db.admitDevice(this.hash,this.seats)
  }
  async admit(req:IncomingMessage,res:ServerResponse,db:Store){
   if(req.method!=='POST'||req.headers.origin!==this.origin){json(res,403,{error:'请从游戏入口重新进入'});return}

@@ -1,4 +1,5 @@
-import {canvas,rawPoint,find,hit,oval,path,now} from './art.ts'
+import {runtime} from './platform.ts'
+import {rawPoint,find,hit,oval,path,now} from './art.ts'
 import {s,send,press,open,stop,close,typing,cancelInput,ask,tell} from './state.ts'
 import {gatherNearest} from './atlas.ts'
 import {proceed} from './entrance.ts'
@@ -20,30 +21,26 @@ export function exit(){
  }else if(s.id)open('settings')
 }
 export function setup(){
- canvas.addEventListener('contextmenu',e=>e.preventDefault())
- canvas.addEventListener('pointerdown',e=>{
-  e.preventDefault()
-  const q=rawPoint(e.clientX,e.clientY)
+ runtime.down(e=>{
+  const q=rawPoint(e.x,e.y)
   const b=find(q.x,q.y)
   if(!b)return
-  try{canvas.setPointerCapture(e.pointerId)}catch{}
-  b.go(e.pointerId,q.x,q.y)
+  b.go(e.id,q.x,q.y)
  })
- canvas.addEventListener('pointermove',e=>{
-  const q=rawPoint(e.clientX,e.clientY)
-  if(e.pointerType==='mouse')canvas.style.cursor=find(q.x,q.y)?'pointer':'default'
+ runtime.move(e=>{
+  const q=rawPoint(e.x,e.y)
+  if(e.mouse)runtime.cursor(!!find(q.x,q.y))
   const j=s.stick
-  if(j&&j.id===e.pointerId){
+  if(j&&j.id===e.id){
    const dx=q.x-j.x,dy=q.y-j.y,l=Math.hypot(dx,dy)
    j.d=dx/Math.max(58,l);j.e=dy/Math.max(58,l)
   }
  })
- const release=(e:PointerEvent)=>{
-  if(e.pointerId===s.held)s.held=-1
-  if(e.pointerId===s.stick?.id)s.stick=undefined
- }
- for(const v of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(v,release)
- window.addEventListener('keydown',e=>{
+ runtime.up(e=>{
+  if(e.id===s.held)s.held=-1
+  if(e.id===s.stick?.id)s.stick=undefined
+ })
+ runtime.keys(false,e=>{
   if(typing()){if(e.code==='Escape')cancelInput();return}
   if(e.altKey||e.ctrlKey||e.metaKey||!s.connected)return
   if(e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
@@ -80,14 +77,14 @@ export function setup(){
    if(e.code==='KeyQ')open('quest')
   }
  })
- window.addEventListener('keyup',e=>s.keys.delete(e.code))
+ runtime.keys(true,e=>s.keys.delete(e.code))
  const blur=()=>{
   stop()
   const f=s.frame
   if(f?.mode==='trial'&&f.totals.length===1&&!f.paused&&!f.outcome)send('pause',{on:true})
  }
- window.addEventListener('blur',blur)
- document.addEventListener('visibilitychange',()=>{if(document.hidden)blur()})
+ runtime.blur(blur)
+ runtime.visibility(()=>{if(runtime.hidden())blur()})
 }
 export function movement(){
  if(!s.id||s.busy||s.paused||s.frame?.outcome)return
