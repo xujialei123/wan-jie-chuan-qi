@@ -1,3 +1,4 @@
+import {wornSets,grants} from './sets.ts'
 export function rng(seed: number) {
   return () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -82,6 +83,8 @@ export function stats(job: number, gear: (Gear | null)[]) {
   };
   for (const g of gear)
     if (g) for (const k of Object.keys(g.stat) as Key[]) s[k] += g.stat[k]!;
+  const bonuses=grants(wornSets(gear))
+  for(const key of Object.keys(bonuses) as Key[])s[key]+=bonuses[key]!
   for (const [k, v] of Object.entries({
     crit: 60,
     pierce: 60,

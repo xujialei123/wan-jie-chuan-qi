@@ -9,7 +9,7 @@ import {version} from '../shared/protocol.ts'
 import {Reader} from '../shared/wire.ts'
 import {now,fit,combatArt,load} from './art.ts'
 
-export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'rift'|'exposure'|'pkHistory'
+export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'rift'|'exposure'|'pkHistory'|'sets'
 const emptySoc=():Society=>({members:[],friends:[],blocked:[],party:null,inbox:[],deal:null,guilds:[],clan:[]})
 type Question={title:string,body:string,yes:string,accept:()=>void}
 const entry=document.getElementById('entry')!, field=document.getElementById('field') as HTMLInputElement

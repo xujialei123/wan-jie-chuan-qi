@@ -17,6 +17,10 @@ export function restore(w:Battle,healer:Player,u:Unit,v:number){
   if(boss&&u!==healer&&u.camp===healer.camp)w.credit(healer,boss,credit*1.25,true)
  }
  w.text(u,'+'+n,'#83ffbd')
+ if(healer.sets[2]>=5&&u.lotusAt<=w.elapsed){
+  u.lotusAt=w.elapsed+6;giveShield(w,healer,u,45,4)
+  w.fx('bloom',u,'#9ce9fb',79,.53);w.text(u,'护莲','#9ce9fb')
+ }
  for(const e of w.mobs)if(e.alerted&&dist(e,healer)<580){
   e.threat(healer,n*.4);e.contributed.add(healer.id)
  }
@@ -56,6 +60,10 @@ function lose(w:Battle,t:Unit,base:number,source:Unit,knock=false,style='',color
  w.fx("spark",t,color,50,.22)
  if(t instanceof Player){
   t.reflect=0
+  if(t.hp>0&&t.hp<t.max*.45&&t.sets[0]>=5&&t.rockAt<=w.elapsed){
+   t.rockAt=w.elapsed+24
+   giveShield(w,t,t,t.max*.13);w.text(t,'不动','#8fefc5')
+  }
   if(t.hp>0&&t.hp<t.max*.3&&t.heart<=0&&t.aff.has(5)){
    giveShield(w,t,t,t.max*.15);t.heart=30;w.text(t,'护心','#a9fbff')
   }
@@ -106,6 +114,16 @@ export function strike(w:Battle,p:Player,t:Unit,m:number,pet?:Pet,secondary=fals
   if(p.aff.has(4))p.speed=2
  }
  if(!pet&&!secondary&&done){
+  if(mob?.boss&&p.sets[3]>=5&&p.echoAt<=w.elapsed&&(p.cold[1]>0||p.cold[2]>0)){
+   p.echoAt=w.elapsed+8
+   for(const k of [1,2])p.cold[k]=Math.max(0,p.cold[k]-1.5)
+   w.fx('bolt',mob,'#c7b2fc',73,.45);w.text(p,'回雷','#c7b2fc')
+  }
+  if(t.hp&&p.sets[1]>=5&&p.birdAt<=w.elapsed){
+   p.birdAt=w.elapsed+7
+   w.fx('blade',p,'#ffad72',87,.45,t);w.text(p,'赤羽','#ffad72')
+   strike(w,p,t,.7,undefined,true)
+  }
   if(p.aff.has(3)&&p.spirit<=0&&t.hp&&chance()<.12){
    p.spirit=2;w.fx('blade',p,'#adfff2',68,.35,t);strike(w,p,t,.5,undefined,true)
   }

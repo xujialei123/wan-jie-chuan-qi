@@ -3871,6 +3871,85 @@ var import_subprotocol = __toESM(require_subprotocol(), 1);
 var import_websocket = __toESM(require_websocket(), 1);
 var import_websocket_server = __toESM(require_websocket_server(), 1);
 
+// shared/sets.ts
+var regalia = [
+  {
+    name: "玄武镇岳",
+    role: "前排 · 承伤护身",
+    color: "#8fefc5",
+    items: [0, 4, 12, 14, 16],
+    lore: "赤霄关崩塌那天，守将将最后一片甲递给了城下的孩子。",
+    tiers: [
+      { n: 2, stats: { def: 8 }, title: "玄甲", detail: "防御 +8" },
+      { n: 4, stats: { max: 90 }, title: "山骨", detail: "生命 +90" },
+      { n: 5, stats: {}, title: "不动", detail: "受击后生命低于 45%，获得生命上限 13% 的护盾，持续 5 秒。间隔 24 秒。" }
+    ]
+  },
+  {
+    name: "朱雀逐日",
+    role: "强攻 · 追击破敌",
+    color: "#ffad72",
+    items: [1, 2, 6, 8, 10],
+    lore: "一支朱羽从天上落下时，云津的铸剑师听见了第一声破晓。",
+    tiers: [
+      { n: 2, stats: { crit: 5 }, title: "星火", detail: "暴击 +5%" },
+      { n: 4, stats: { atk: 6 }, title: "燎原", detail: "攻击 +6" },
+      { n: 5, stats: {}, title: "赤羽", detail: "亲自攻击命中时追加一段 70% 攻击的追击。间隔 7 秒。" }
+    ]
+  },
+  {
+    name: "月鹤清莲",
+    role: "援护 · 治疗续航",
+    color: "#9ce9fb",
+    items: [3, 5, 7, 15, 18],
+    lore: "白鹤夜夜从玉霄衔药而来。伤兵醒来时，只见水上一朵莲灯。",
+    tiers: [
+      { n: 2, stats: { heal: 16 }, title: "清露", detail: "治疗增效 +16%" },
+      { n: 4, stats: { cdr: 6 }, title: "月白", detail: "冷却缩减 +6%，总上限 30%" },
+      { n: 5, stats: {}, title: "护莲", detail: "有效治疗时为受疗者附加 45 点护盾，持续 4 秒。每名目标间隔 6 秒。" }
+    ]
+  },
+  {
+    name: "星龙御雷",
+    role: "术法 · 对首领增伤",
+    color: "#c7b2fc",
+    items: [9, 11, 13, 17, 19],
+    lore: "沧澜港的老舵手不看罗盘。他只认雷雨过后海上那串星光。",
+    tiers: [
+      { n: 2, stats: { boss: 9 }, title: "观星", detail: "首领增伤 +9%" },
+      { n: 4, stats: { pierce: 10 }, title: "引电", detail: "穿甲 +10%" },
+      { n: 5, stats: {}, title: "回雷", detail: "亲自击中首领时，第一式、第二式剩余冷却各缩短 1.5 秒。间隔 8 秒。" }
+    ]
+  }
+];
+var setIndex = Array.from({ length: 20 }, (_, id) => regalia.findIndex((v) => v.items.includes(id)));
+var gearIcon = (id) => 96 + setIndex[id] * 6 + regalia[setIndex[id]].items.indexOf(id);
+function group(g) {
+  return g && g.q >= 2 ? setIndex[g.id] : -1;
+}
+function wornSets(gear2) {
+  const slots2 = /* @__PURE__ */ new Set(), counts = [0, 0, 0, 0];
+  for (const g of gear2) {
+    if (!g || slots2.has(g.slot)) continue;
+    const i = group(g);
+    if (i >= 0) {
+      counts[i]++;
+      slots2.add(g.slot);
+    }
+  }
+  return counts;
+}
+function grants(counts) {
+  const result = {};
+  regalia.forEach((g, i) => {
+    for (const tier of g.tiers) {
+      if (counts[i] < tier.n) continue;
+      for (const k of Object.keys(tier.stats)) result[k] = (result[k] || 0) + tier.stats[k];
+    }
+  });
+  return result;
+}
+
 // shared/loot.ts
 var slots = "武器 头冠 衣甲 项链 手镯 戒指 腰带 靴子 护符 法宝".split(
   " "
@@ -3922,6 +4001,8 @@ function stats(job, gear2) {
   };
   for (const g of gear2)
     if (g) for (const k of Object.keys(g.stat)) s[k] += g.stat[k];
+  const bonuses = grants(wornSets(gear2));
+  for (const key of Object.keys(bonuses)) s[key] += bonuses[key];
   for (const [k, v] of Object.entries({
     crit: 60,
     pierce: 60,
@@ -4062,7 +4143,7 @@ function describe(k) {
   const t = {
     key: k,
     name: g.name + (up ? " +" + up : ""),
-    icon: g.slot,
+    icon: q >= 2 ? gearIcon(g.id) : g.slot,
     q,
     weight: [45, 20, 62, 8, 13, 5, 11, 19, 3, 18][g.slot],
     limit: 10,
@@ -4129,6 +4210,7 @@ function take(p, k, n, allowLocked = false) {
   add(p.bag, k, -n);
 }
 var career = (p) => p.counts?.form || p.job;
+var pieces = (equipped) => wornSets(equipped.map((k) => k ? describe(k).gear : null));
 function statBlock(p) {
   const s = stats(career(p), p.equipped.map((k) => k ? describe(k).gear : null));
   const lv = level(p.xp) - 1;
@@ -4146,7 +4228,7 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.10.0";
+var version = "0.11.0";
 
 // shared/wire.ts
 var actors = ["name", "job", "i", "camp", "x", "y", "face", "moving", "hp", "max", "r", "shield", "flash", "stun", "pose", "air", "cast", "dash", "immune", "wind", "charge", "breakTime", "skill", "revive", "ward", "owner", "offline", "slow", "guild", "mark", "crime", "open", "safe", "aura"];
@@ -5023,6 +5105,18 @@ var recipes = [
   { name: "碧海泽鳞履", output: gkey(14, 4, 6), n: 1, cost: { venom: 10, ore: 25, scale: 5, jade: 580 } },
   { name: "幽河渡夜符", output: gkey(16, 4, 2), n: 1, cost: { wick: 9, ore: 30, seal: 15, jade: 680 } }
 ];
+var setRecipes = Array.from({ length: 20 }, (_, id) => {
+  const group3 = setIndex[id];
+  const i = recipes.findIndex((r) => {
+    const t = describe(r.output);
+    return t.q === 2 && t.gear?.id === id;
+  });
+  if (i >= 0) return i;
+  const output = gkey(id, 2, [5, 3, 2, 7][group3]), name = regalia[group3].name.slice(0, 2) + " · " + describe(output).name;
+  const cost = { ore: 8 + id % 3 * 2, jade: 95 + id % 3 * 10 };
+  cost[group3 === 0 || group3 === 1 ? "feather" : "scale"] = 2;
+  return recipes.push({ name, output, n: 1, cost }) - 1;
+});
 function upgradeCost(k) {
   const t = describe(k), n = t.upgrade + 1;
   const cost = { ore: n * 2, jade: 12 * n * (t.q + 1) };
@@ -5344,7 +5438,7 @@ var riftKey = (zone) => 200 + zone;
 
 // shared/world.ts
 var cities = ["桃溪村", "云津城", "沧澜港", "玉霄城", "赤霄关"];
-function group(entries) {
+function group2(entries) {
   return entries.map(([i, x, y]) => ({ i, x, y }));
 }
 function cover(entries) {
@@ -5364,7 +5458,7 @@ var provinces = [
     service: "桃溪药膳",
     pay: {},
     reward: { pot: 4, tonic: 1 },
-    nests: group([[0, 612, 925], [0, 756, 460], [2, 985, 370], [1, 977, 1175], [2, 524, 1370], [6, 1417, 1340], [12, 1490, 518]]),
+    nests: group2([[0, 612, 925], [0, 756, 460], [2, 985, 370], [1, 977, 1175], [2, 524, 1370], [6, 1417, 1340], [12, 1490, 518]]),
     obstacles: cover([[0, 773, 724, 57], [1, 1072, 932, 59], [0, 1255, 1273, 47], [1, 510, 1127, 38]]),
     mines: [herb(392, 694), herb(1048, 1469), ore(1604, 1078), seal(1297, 373)],
     hp: 0.82,
@@ -5380,7 +5474,7 @@ var provinces = [
     service: "驿馆赏金",
     pay: { ore: 3 },
     reward: { jade: 35, seal: 1 },
-    nests: group([[1, 604, 821], [2, 866, 466], [3, 871, 961], [0, 630, 1424], [5, 1374, 495], [4, 1201, 1441], [7, 1509, 1070]]),
+    nests: group2([[1, 604, 821], [2, 866, 466], [3, 871, 961], [0, 630, 1424], [5, 1374, 495], [4, 1201, 1441], [7, 1509, 1070]]),
     obstacles: cover([[2, 766, 682, 55], [1, 753, 1169, 50], [2, 1167, 1050, 54], [1, 1212, 680, 43]]),
     mines: [ore(398, 691), herb(432, 1247), ore(1331, 1375, 4), seal(1520, 342)],
     hp: 1,
@@ -5396,7 +5490,7 @@ var provinces = [
     service: "海市易货",
     pay: { feather: 1 },
     reward: { scale: 1, ore: 3 },
-    nests: group([[8, 721, 860], [9, 842, 1343], [8, 887, 410], [9, 971, 772], [10, 1238, 490], [8, 1537, 907], [11, 1443, 1329]]),
+    nests: group2([[8, 721, 860], [9, 842, 1343], [8, 887, 410], [9, 971, 772], [10, 1238, 490], [8, 1537, 907], [11, 1443, 1329]]),
     obstacles: cover([[3, 560, 645, 43], [4, 771, 1111, 51], [3, 1153, 943, 67], [4, 1458, 645, 58]]),
     mines: [herb(463, 1087), ore(1009, 533), seal(1636, 823), ore(1004, 1466, 4)],
     hp: 1.04,
@@ -5412,7 +5506,7 @@ var provinces = [
     service: "玉霄藏经",
     pay: { herb: 6, ore: 2 },
     reward: { seal: 3 },
-    nests: group([[2, 670, 814], [4, 630, 1370], [2, 994, 525], [3, 1138, 1093], [6, 1352, 1409], [9, 1560, 819], [14, 1439, 465]]),
+    nests: group2([[2, 670, 814], [4, 630, 1370], [2, 994, 525], [3, 1138, 1093], [6, 1352, 1409], [9, 1560, 819], [14, 1439, 465]]),
     obstacles: cover([[5, 591, 597, 60], [6, 821, 1012, 54], [5, 1207, 678, 54], [6, 1497, 1169, 55]]),
     mines: [herb(428, 666), ore(939, 1385, 4), seal(1566, 1011), herb(1253, 364, 4)],
     hp: 1.12,
@@ -5428,7 +5522,7 @@ var provinces = [
     service: "关城军需",
     pay: { scale: 1 },
     reward: { feather: 1, jade: 45 },
-    nests: group([[1, 649, 837], [3, 706, 460], [4, 1079, 422], [5, 1255, 790], [8, 964, 1333], [3, 623, 1388], [13, 1510, 1138]]),
+    nests: group2([[1, 649, 837], [3, 706, 460], [4, 1079, 422], [5, 1255, 790], [8, 964, 1333], [3, 623, 1388], [13, 1510, 1138]]),
     obstacles: cover([[7, 736, 1128, 51], [8, 916, 702, 69], [7, 1267, 1154, 56], [8, 1408, 589, 48]]),
     mines: [ore(408, 1057, 4), herb(830, 422), seal(1573, 692), ore(1222, 1447, 5)],
     hp: 1.22,
@@ -5907,6 +6001,7 @@ var Unit = class {
   shielder = 0;
   wounds = 0;
   woundedBy = 0;
+  lotusAt = 0;
   cast;
   charge = 0;
   cd = 0.42;
@@ -5947,6 +6042,10 @@ var Player = class extends Unit {
     this.update(p);
   }
   normalized;
+  sets = [0, 0, 0, 0];
+  rockAt = 0;
+  birdAt = 0;
+  echoAt = 0;
   stats;
   profile;
   aff = /* @__PURE__ */ new Set();
@@ -5988,6 +6087,7 @@ var Player = class extends Unit {
     this.profile = p;
     this.job = career(p);
     this.stats = this.normalized ? stats(this.job, []) : statBlock(p);
+    this.sets = this.normalized ? [0, 0, 0, 0] : pieces(p.equipped);
     this.slow = !this.normalized && pack(p).slow;
     this.aff = new Set(this.normalized ? [] : p.equipped.map((k) => k ? describe(k).gear.affix : -1));
     const max = this.stats.max + (this.normalized ? 220 : 0);
@@ -6100,6 +6200,12 @@ function restore(w, healer, u, v) {
     if (boss && u !== healer && u.camp === healer.camp) w.credit(healer, boss, credit * 1.25, true);
   }
   w.text(u, "+" + n, "#83ffbd");
+  if (healer.sets[2] >= 5 && u.lotusAt <= w.elapsed) {
+    u.lotusAt = w.elapsed + 6;
+    giveShield(w, healer, u, 45, 4);
+    w.fx("bloom", u, "#9ce9fb", 79, 0.53);
+    w.text(u, "护莲", "#9ce9fb");
+  }
   for (const e of w.mobs) if (e.alerted && dist(e, healer) < 580) {
     e.threat(healer, n * 0.4);
     e.contributed.add(healer.id);
@@ -6152,6 +6258,11 @@ function lose(w, t, base3, source, knock = false, style = "", color = "#ffac94")
   w.fx("spark", t, color, 50, 0.22);
   if (t instanceof Player) {
     t.reflect = 0;
+    if (t.hp > 0 && t.hp < t.max * 0.45 && t.sets[0] >= 5 && t.rockAt <= w.elapsed) {
+      t.rockAt = w.elapsed + 24;
+      giveShield(w, t, t, t.max * 0.13);
+      w.text(t, "不动", "#8fefc5");
+    }
     if (t.hp > 0 && t.hp < t.max * 0.3 && t.heart <= 0 && t.aff.has(5)) {
       giveShield(w, t, t, t.max * 0.15);
       t.heart = 30;
@@ -6213,6 +6324,18 @@ function strike(w, p, t, m, pet, secondary = false) {
     if (p.aff.has(4)) p.speed = 2;
   }
   if (!pet && !secondary && done) {
+    if (mob?.boss && p.sets[3] >= 5 && p.echoAt <= w.elapsed && (p.cold[1] > 0 || p.cold[2] > 0)) {
+      p.echoAt = w.elapsed + 8;
+      for (const k of [1, 2]) p.cold[k] = Math.max(0, p.cold[k] - 1.5);
+      w.fx("bolt", mob, "#c7b2fc", 73, 0.45);
+      w.text(p, "回雷", "#c7b2fc");
+    }
+    if (t.hp && p.sets[1] >= 5 && p.birdAt <= w.elapsed) {
+      p.birdAt = w.elapsed + 7;
+      w.fx("blade", p, "#ffad72", 87, 0.45, t);
+      w.text(p, "赤羽", "#ffad72");
+      strike(w, p, t, 0.7, void 0, true);
+    }
     if (p.aff.has(3) && p.spirit <= 0 && t.hp && chance() < 0.12) {
       p.spirit = 2;
       w.fx("blade", p, "#adfff2", 68, 0.35, t);

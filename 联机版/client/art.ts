@@ -67,8 +67,9 @@ export function text(s:unknown,x:number,y:number,size=22,col=cream,align:CanvasT
 export function words(s:string,x:number,y:number,width:number,size=21,col=pale,max=3){
  c.font='500 '+size+'px "Microsoft Yahei", "PingFang SC",sans-serif'
  let line='',n=0
- for(const ch of s){
-  if(ch==='\n'||c.measureText(line+ch).width>width){
+ for(const ch of s.match(/[0-9]+(?:\.[0-9]+)?[%％]?|[A-Za-z]+|[\s\S]/gu)||[]){
+  const punctuation='。！？、，：」）】》…'.includes(ch)
+  if(ch==='\n'||line&&!punctuation&&c.measureText(line+ch).width>width){
    text(line+(n===max-1?'…':''),x,y+n*(size+9),size,col,'left',false,width)
    line='';n++
    if(n>=max)return n
@@ -183,6 +184,25 @@ export function background(key:string){
  image(key,640-factor*640,360-factor*360,1280*factor,720*factor)
 }
 export function drawIcon(i:number,x:number,y:number,r:number,round=true){
+ if(i>=96&&i<120){
+  const tier=Math.floor((i-96)/6),index=(i-96)%6,row=Math.floor(index/3),col=index%3
+  const im=picture(['basalt','firebird','moonlotus','starstorm'][tier])
+  if(!im)return
+  const grid=[
+   [[0,512,1024,1536],[0,512,1024,1536],[0,512,1024]],
+   [[0,512,1024,1536],[0,492,994,1536],[0,503,1024]],
+   [[0,517,1023,1536],[0,505,1023,1536],[0,480,1024]],
+   [[0,469,836,1536],[0,450,966,1536],[0,483,1024]]
+  ][tier]
+  const a=grid[row],b=grid[2],pad=tier?12:2
+  const u=(a[col]+pad)*im.width/1536,v=(b[row]+pad)*im.height/1024
+  const w=(a[col+1]-a[col]-pad*2)*im.width/1536,h=(b[row+1]-b[row]-2*pad)*im.height/1024
+  const m=2*r/Math.max(w,h)
+  c.save()
+  if(round){oval(x,y,r,'#071522');c.clip()}
+  c.drawImage(im,u,v,w,h,x-w*m/2,y-h*m/2,w*m,h*m)
+  c.restore();return
+ }
  const im=picture(['icons','treasure','arts','sigils','menu','omens'][Math.floor(i/16)]||'icons')
  if(!im)return
  const size=im.width/4,j=i%16

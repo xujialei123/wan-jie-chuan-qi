@@ -1,6 +1,9 @@
 import {s,open,close,item,ask,tell,tab} from './state.ts'
 import {text,btn,icon,hit,box,bar,tile,overlay,pager,fade,gold,cream,pale,muted,red,jade,light,drawIcon,rule,words} from './art.ts'
 import {portrait} from './sprites.ts'
+import {changeWear,setPage,setLine} from './regalia.ts'
+import {group} from '../shared/sets.ts'
+import {pieces} from '../shared/model.ts'
 import {tabs,lineV,money,stepper,section,scroll,detail,available} from './common.ts'
 import {career,level,realms,weight,pack,stacks,statBlock,describe,type Thing} from '../shared/model.ts'
 import {formatCost,packCost,upgradeCost} from '../shared/economy.ts'
@@ -11,9 +14,15 @@ export function compare(t:Thing|undefined,x=86){
  const p=s.p!,j=career(p)
  const a=statBlock(p),set=[...p.equipped]
  if(t?.gear&&s.slot<0)set[t.gear.slot]=t.key
+ if(t?.gear&&s.slot>=0)set[t.gear.slot]=null
  const b=statBlock({...p,equipped:set})
  portrait(j,x+38,188,34)
- text(p.name,x+94,169,26,cream,'left',true,248)
+ const idx=group(t?.gear)
+ text(p.name,x+94,169,26,cream,'left',true,idx>=0?148:248)
+ if(idx>=0){
+  const n=pieces(p.equipped)[idx],m=pieces(set)[idx]
+  text(n===m?n+' 件':n+' → '+m+' 件',x+336,170,18,n===m?gold:m>n?jade:red,'right',true,103)
+ }
  text(jobs[j].name+'  ·  '+realms[p.rank]+' '+level(p.xp)+'级',x+94,205,20,jobs[j].color,'left')
  ;(Object.keys(labels) as Key[]).forEach((key,i)=>{
   const col=i%2,row=Math.floor(i/2),u=x+col*181,y=414+row*34,d=+(b[key]-a[key]).toFixed(1),off=i<3?'':'%'
@@ -46,7 +55,10 @@ function empty(kind:string){
 function itemPanel(t:Thing,n:number){
  const p=s.p!,k=t.key,lock=p.locked.includes(k),worn=s.slot>=0,x=855,w=336
  detail(t,x,161,w)
- text('单件 '+weight(t.weight)+' 斤  ·  每格 '+t.limit+' 件',x,382,18,pale,'left')
+ if(group(t.gear)>=0){
+  text(weight(t.weight)+' 斤',x+334,273,16,pale,'right')
+  setLine(t,x,380,w)
+ }else text('单件 '+weight(t.weight)+' 斤  ·  每格 '+t.limit+' 件',x,382,18,pale,'left')
  if(s.frame){
   if(t.gear){
    const old=p.equipped[t.gear.slot]
@@ -66,14 +78,14 @@ function itemPanel(t:Thing,n:number){
  const showLock=()=>btn(x+178,518,158,56,lock?'解锁':'上锁',()=>item('lock',{k}),lock?'on':'plain')
  if(worn){
   text('已穿戴  ·  重量计入负重',x,453,20,jade,'left')
-  btn(x,518,164,56,'卸下',()=>item('unequip',{slot:s.slot}),'hot');showLock()
+  btn(x,518,164,56,'卸下',()=>changeWear(p,s.slot),'hot');showLock()
   text('淬炼前请先卸下装备',x,620,19,pale,'left')
   return
  }
  if(t.gear){
   const cur=p.equipped[t.gear.slot]
   text(cur?'对比  ·  '+describe(cur).name:'此部位为空',x,422,19,cur?colors[describe(cur).q]:jade,'left',false,w)
-  btn(x,450,164,56,'穿戴',()=>item('equip',{k}),cur===k?'dim':'hot')
+  btn(x,450,164,56,'穿戴',()=>changeWear(p,t.gear!.slot,k),cur===k?'dim':'hot')
   btn(x+178,450,158,56,t.upgrade>=5?'淬炼已满':'淬炼',()=>{
    ask('淬炼 · '+t.name,formatCost(upgradeCost(k))+'\n只淬炼一件，基础属性提升 12%。','确认淬炼',()=>item('upgrade',{k}))
   },!available(k)||t.upgrade>=5?'dim':'plain')
@@ -95,11 +107,12 @@ function itemPanel(t:Thing,n:number){
 export function inventory(){
  const p=s.p!,ctx=pack(p),bag=s.tab===0?p.bag:s.tab===1?p.bank:p.mail,kinds=['包裹','仓库','驿站']
  overlay('随 身 行 囊',close)
- money(345)
- text('格数  '+ctx.used+' / '+ctx.capacity,572,82,21,cream)
- text('负重  '+weight(ctx.load)+' / '+weight(ctx.max)+' 斤',824,81,22,ctx.slow?red:cream)
- bar(712,104,219,6,ctx.load/ctx.max,ctx.slow?'#da6846':'#51bdad')
- if(!s.frame)btn(979,55,125,54,'明细',()=>open('history'))
+ money(337,83,p.gold,91)
+ text('格数  '+ctx.used+' / '+ctx.capacity,533,82,20,cream)
+ text('负重  '+weight(ctx.load)+' / '+weight(ctx.max)+' 斤',740,81,20,ctx.slow?red:cream)
+ bar(629,104,219,6,ctx.load/ctx.max,ctx.slow?'#da6846':'#51bdad')
+ btn(877,55,113,54,'套装',()=>setPage(),'on',21)
+ if(!s.frame)btn(1001,55,105,54,'明细',()=>open('history'),'plain',21)
  lineV(451);lineV(830)
  if(!s.frame)tabs(kinds,473,151,336)
  else section(473,180,336,'战中查看')

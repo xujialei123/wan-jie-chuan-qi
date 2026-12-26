@@ -1,3 +1,4 @@
+import {wornSets,gearIcon} from './sets.ts'
 import { item,stats,slots,traits,quality,type Gear } from "./loot.ts"
 
 export type Counts=Record<string,number>
@@ -59,7 +60,7 @@ export function describe(k:string):Thing{
   const value=g.stat[key]!*(1+up*.12)
   g.stat[key]=Math.round(value*(key==='max'?1:10))/(key==='max'?1:10)
  }
- const t={key:k,name:g.name+(up?' +'+up:''),icon:g.slot,q,weight:[45,20,62,8,13,5,11,19,3,18][g.slot],limit:10,
+ const t={key:k,name:g.name+(up?' +'+up:''),icon:q>=2?gearIcon(g.id):g.slot,q,weight:[45,20,62,8,13,5,11,19,3,18][g.slot],limit:10,
  gear:g,upgrade:up,bound,kind:slots[g.slot],detail:affix<0?quality[q]:traits[affix],sell:bound?0:[6,19,57,168,315][q]+up*4}
  cache.set(k,t);return t
 }
@@ -105,6 +106,7 @@ export function take(p:Profile,k:string,n:number,allowLocked=false){
  add(p.bag,k,-n)
 }
 export const career=(p:Profile)=>p.counts?.form||p.job
+export const pieces=(equipped:Profile['equipped'])=>wornSets(equipped.map(k=>k?describe(k).gear!:null))
 export function statBlock(p:Profile){
  const s=stats(career(p),p.equipped.map(k=>k?describe(k).gear!:null))
  const lv=level(p.xp)-1

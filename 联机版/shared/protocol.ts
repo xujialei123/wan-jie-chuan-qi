@@ -4,7 +4,7 @@ import type {RecordEntry} from './fates.ts'
 import type {Pt} from './ground.ts'
 import type {HeroCard,Profile} from './model.ts'
 import type {Deal,Listing} from './trade.ts'
-export const version='0.10.0'
+export const version='0.11.0'
 export type FighterInfo={damage:number,healed:number,absorbed:number,rescues:number,dodges:number,slain:number,downs:number}
 export type Cast={kind:'line'|'rush'|'claw'|'sky'|'tide'|'nova'|'fan'|'frost'|'rays'|'ritual'|'souls',from:Pt,to:Pt,r:number,t:number,total:number,extra?:Pt[]}
 export type Visual=Pt&{type:string,color:string,r:number,end:Pt,label:string,time:number}

@@ -1,3 +1,4 @@
+import {regalia,setIndex} from './sets.ts'
 import {describe, gkey, int, realms, type Counts, type Profile} from "./model.ts"
 
 export type Reward={gold:number,xp:number,items:Counts}
@@ -52,6 +53,16 @@ export const recipes:Recipe[]=[
  {name:'碧海泽鳞履',output:gkey(14,4,6),n:1,cost:{venom:10,ore:25,scale:5,jade:580}},
  {name:'幽河渡夜符',output:gkey(16,4,2),n:1,cost:{wick:9,ore:30,seal:15,jade:680}}
 ]
+// Preserve all earlier recipe numbers and add deterministic alternatives for every set slot.
+export const setRecipes=Array.from({length:20},(_,id)=>{
+ const group=setIndex[id]
+ const i=recipes.findIndex(r=>{const t=describe(r.output);return t.q===2&&t.gear?.id===id})
+ if(i>=0)return i
+ const output=gkey(id,2,[5,3,2,7][group]),name=regalia[group].name.slice(0,2)+' · '+describe(output).name
+ const cost:Counts={ore:8+id%3*2,jade:95+id%3*10}
+ cost[group===0||group===1?'feather':'scale']=2
+ return recipes.push({name,output,n:1,cost})-1
+})
 export function upgradeCost(k:string){
  const t=describe(k),n=t.upgrade+1
  const cost:Counts={ore:n*2,jade:12*n*(t.q+1)}

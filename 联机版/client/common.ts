@@ -11,9 +11,9 @@ export function tabs(labels:string[],x:number,y:number,w:number,h=54,go=tab){
 export function lineV(x:number,y=143,h=510){
  fade(x,y,1.3,h,['#c6a36700','#c6a367bf','#c6a36700'],true)
 }
-export function money(x=914,y=83,v=s.p!.gold){
+export function money(x=914,y=83,v=s.p!.gold,max=154){
  icon(16,x,y,23)
- text(v,x+37,y,25,jade,'left',true,154)
+ text(v,x+37,y,25,jade,'left',true,max)
 }
 export function section(x:number,y:number,w:number,title:string,col=gold){
  fade(x,y-20,w,40,['#06192300','#0a1a25b9','#06192300'])
@@ -51,7 +51,7 @@ export function detail(t:Thing,x:number,y:number,w:number){
  text(t.name,x+94,y+19,27,colors[t.q],'left',true,w-98)
  text(quality[t.q]+'  ·  '+t.kind+(t.bound?'  ·  绑定':''),x+94,y+56,19,pale,'left',false,w-96)
  if(t.gear){
-  text(line(t.gear.stat),x,y+113,20,jade,'left',false,w)
+  text(line(t.gear.stat),x,y+113,20,jade,'left',false,w===336&&t.q>=2?w-78:w)
   const i=t.gear.affix
   if(i>=0)words('「'+traits[i]+'」'+desc[i],x,y+153,w,19,colors[t.q],2)
   else text('基础装备  ·  无额外词条',x,y+156,18,pale,'left')

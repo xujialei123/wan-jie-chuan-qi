@@ -25,6 +25,7 @@ import {bestiary} from './bestiary.ts'
 import {notebook,talk} from './residents.ts'
 import {hunt,pkHistory,exposure} from './contest.ts'
 import {riftMenu} from './rift.ts'
+import {setHall} from './regalia.ts'
 function scene(){
  if(!s.p)entrance()
  else if(s.frame){landscape();hud()}
@@ -55,6 +56,7 @@ function scene(){
  if(s.p&&s.page==='pkHistory')pkHistory()
  if(s.p&&s.page==='exposure')exposure()
  if(s.p&&s.page==='rift')riftMenu()
+ if(s.p&&s.page==='sets')setHall()
  if(!s.hello||s.mismatch||ready()!==loginArt.length||failed())loading()
  if(s.p)pending()
  if(s.alert)confirmation()
