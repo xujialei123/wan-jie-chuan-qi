@@ -1,3 +1,4 @@
+import {filing,correspondence} from './messages.ts'
 import {runtime} from './platform.ts'
 import {c,canvas,now,reclaim,begin,finish,fit,reset,load,loginArt,ready,failed,bar,backdrop,text,popup,cream,red,gold} from './art.ts'
 import {s,beginNetwork,getTime,stop,typing,lessonFrame} from './state.ts'
@@ -28,6 +29,7 @@ import {bestiary} from './bestiary.ts'
 import {notebook,talk} from './residents.ts'
 import {hunt,pkHistory,exposure} from './contest.ts'
 import {riftMenu} from './rift.ts'
+import {character,dress,newGear,finds} from './character.ts'
 import {setHall} from './regalia.ts'
 function scene(){
  if(!s.hello||s.mismatch||ready()!==loginArt.length||failed()){loading();return}
@@ -62,7 +64,12 @@ function scene(){
  if(s.p&&s.page==='exposure')exposure()
  if(s.p&&s.page==='rift')riftMenu()
  if(s.p&&s.page==='sets')setHall()
- if(s.p)pending()
+ if(s.p&&s.page==='mailbox')correspondence()
+ if(s.p&&s.page==='report')filing()
+ if(s.p&&s.page==='character')character()
+ if(s.p&&s.page==='dress')dress()
+ if(s.p&&s.page==='discoveries')finds()
+ if(s.p){newGear();pending()}
  if(s.alert)confirmation()
  s.notes=s.notes.filter(a=>now-a.at<2.8)
  s.notes.forEach((v,i)=>{

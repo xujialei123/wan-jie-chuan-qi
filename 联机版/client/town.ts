@@ -1,3 +1,5 @@
+import {badge} from './messages.ts'
+import {power} from '../shared/power.ts'
 import {c,now,image,fade,box,bar,hit,icon,motes,oval,light,path,text,gem,btn,gold,jade,cream,pale,red,sand,left,top,scale,orb,popup,drawIcon} from './art.ts'
 import {s,send,open,type Page} from './state.ts'
 import {portrait,adventurer} from './sprites.ts'
@@ -30,7 +32,8 @@ export function userPanel(inBattle=false){
   text(realms[p.rank]+' · '+jobs[j].name,128,67,19,jobs[j].color,'left')
   bar(128,87,198,6,u,'#50c0ac')
  }
- hit(16,12,317,96,'属性',()=>open(inBattle?'bag':'training'))
+ if(!inBattle)text('战力 '+power(p),329,66,18,jade,'right',false,109)
+ hit(16,12,317,96,'属性',()=>open('character'))
 }
 export function track(){
  const p=s.p!,i=focusQuest(p)
@@ -52,9 +55,9 @@ export function tag(x:number,y:number,title:string,i:number,go:()=>void){
  hit(x-w/2-9,y-36,w+18,81,title,go)
 }
 export function talkLine(){
- const msg=s.chats.at(-1),q=msg?'「'+msg.name+'」'+msg.text:'点此聊天，招募同行的道友'
+ const msg=s.chats.filter(v=>!s.soc.blocked.includes(v.id)).at(-1),q=msg?'「'+msg.name+'」'+msg.text:'点此聊天，招募同行的道友'
  fade(-left/scale,634,420+left/scale,65,['#03121eda','#081d2aca','#0615218c','#06152100'])
- icon(67,50,665,24)
+ icon(67,50,665,24);badge(73,641)
  text(q,91,664,18,msg?cream:pale,'left',false,293)
  hit(12,629,386,75,'聊天',()=>open('chat'))
 }
@@ -118,7 +121,7 @@ export function town(){
  dock.forEach(([i,name,page],j)=>orb(576+106*j,638,37,i,name,page==='quest'?trackQuest:()=>open(page)))
  if(quests.some((_,i)=>status(p,i).ready))dot(601,614)
  if(s.party)popup(886,568,158,'队伍 '+s.party.ids.length+' / 4',jade,18)
- talkLine()
+ talkLine();badge(926,614)
  light(1127,636,145,'#ffad4e4c',.48)
  btn(1001,600,236,85,s.party?'组队秘境':'秘境试炼',()=>open('trials'),'hot',30)
 }

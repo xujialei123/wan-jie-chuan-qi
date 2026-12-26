@@ -1,3 +1,4 @@
+import {post,threads,allowedSpeech} from './post.ts'
 import {records,fate} from './fates.ts'
 import {Scribe,guide} from './guide.ts'
 import {challenge,canChallenge,enlistWar,findWar,matches} from './arena.ts'
@@ -57,7 +58,7 @@ export class Hub{
   if(!u){u=new Citizen(this.db,p);this.online.set(id,u)}
   u.link=l;l.member=u;u.lastOff=0
   if(u.fighter){u.fighter.offline=false;if(u.room?.partySize===1)u.room.paused=false}
-  u.setProfile(p);this.social();this.extras(u)
+  u.setProfile(p);this.social();this.extras(u);threads(this,u)
   if(u.room&&u.fighter)u.send({t:'frame',f:u.room.snapshot(u.fighter)})
  }
  close(l:Link){
@@ -146,6 +147,7 @@ export class Hub{
   check(typeof d.text==='string','消息无效')
   const text=d.text.trim().replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'')
   check(text&&[...text].length<=60,'消息应为 1–60 个字')
+  allowedSpeech(this.db,u.id,now)
   const msg:Chat={id:u.id,name:u.name,channel,text,at:now}
   l.lastMsg=now
   for(const v of this.online.values()){
@@ -187,6 +189,7 @@ export class Hub{
   if(t==='press'&&p&&r){r.press(p,d.k,d.target);return}
   if(t==='pick'&&p&&r){r.pick(p,d.uid,false,d.all===true);return}
   if(t==='chat'){this.chat(u,d);return}
+  if(t==='letter'||t==='threads'||t==='mailbox'||t==='report'){post(this,u,d);return}
   if(t==='home'&&r&&p){check(r.mayLeave(p),'交战中暂不能回城，请先脱战');this.returnHome(u);this.social();return}
   if(t==='pause'&&r&&r.mode==='trial'&&r.partySize===1){r.paused=!!d.on;u.stop();return}
   if(t==='view'){

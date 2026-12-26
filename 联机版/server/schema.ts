@@ -101,4 +101,23 @@ CREATE TABLE wx_devices(
  device TEXT PRIMARY KEY REFERENCES devices(key) ON DELETE CASCADE,
  kind TEXT NOT NULL CHECK(kind IN ('local','test','wechat')), created INTEGER NOT NULL
 );
+`, `
+CREATE TABLE letters(
+ id INTEGER PRIMARY KEY, sender INTEGER NOT NULL REFERENCES heroes,
+ recipient INTEGER NOT NULL REFERENCES heroes, nonce TEXT NOT NULL, body TEXT NOT NULL,
+ created INTEGER NOT NULL, opened INTEGER NOT NULL DEFAULT 0,
+ UNIQUE(sender,nonce), CHECK(sender<>recipient)
+);
+CREATE INDEX letters_sent ON letters(sender,recipient,id DESC);
+CREATE INDEX letters_arrived ON letters(recipient,sender,opened,id DESC);
+CREATE TABLE objections(
+ id INTEGER PRIMARY KEY, reporter INTEGER NOT NULL REFERENCES heroes, target INTEGER NOT NULL REFERENCES heroes,
+ nonce TEXT NOT NULL, reason INTEGER NOT NULL, details TEXT NOT NULL, evidence TEXT NOT NULL, created INTEGER NOT NULL,
+ status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','reviewed','dismissed')), handled INTEGER NOT NULL DEFAULT 0,
+ UNIQUE(reporter,nonce),CHECK(reporter<>target)
+);
+CREATE INDEX report_status ON objections(status,created DESC);
+CREATE TABLE silences(
+ owner INTEGER PRIMARY KEY REFERENCES heroes, reason TEXT NOT NULL, expires INTEGER NOT NULL
+);
 `]

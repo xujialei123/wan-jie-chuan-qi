@@ -1,5 +1,6 @@
 import {DatabaseSync,type SQLInputValue,type StatementSync} from "node:sqlite"
 import {randomBytes,createHash} from "node:crypto"
+import {power,powerRevision} from '../shared/power.ts'
 import {migrations} from "./schema.ts"
 import {Postgres,type PgTarget} from './postgres.ts'
 import {pgMigrations} from './pg-schema.ts'
@@ -20,6 +21,7 @@ export class Store{
     for(let i=version;i<pgMigrations.length;i++){
      this.tx(()=>{db.exec(pgMigrations[i]);this.run('UPDATE game_schema SET version=? WHERE id=1',i+1)})
     }
+    this.powerCache()
    }catch(e){db.close();throw e}
    return
   }
@@ -30,6 +32,18 @@ export class Store{
   for(let i=version;i<migrations.length;i++){
     this.tx(()=>this.db.exec(migrations[i]+';PRAGMA user_version='+(i+1)))
   }
+  this.powerCache()
+ }
+ // Old saves only need projected power for the board. No inventory rewrite or economic operation.
+ private powerCache(){
+  const rows=this.all<{id:number}>('SELECT id FROM heroes WHERE COALESCE('+this.counter('powerVer')+',0)<>?',powerRevision)
+  for(let i=0;i<rows.length;i+=100)this.tx(()=>{
+   for(const {id} of rows.slice(i,i+100)){
+    const p=this.profile(id)
+    p.counts.power=power(p);p.counts.powerVer=powerRevision
+    this.run('UPDATE heroes SET counts=? WHERE id=? AND revision=?',JSON.stringify(p.counts),id,p.revision)
+   }
+  })
  }
  close(){this.db.close()}
  get postgres(){return this.db instanceof Postgres}
@@ -135,6 +149,7 @@ export class Store{
  save(p:Profile){
   check(this.db.isTransaction,"存档需要事务")
   safe(p)
+  p.counts.power=power(p);p.counts.powerVer=powerRevision
   int(p.gold,0,2**45);int(p.xp,0,2**45)
   const {changes}=this.run("UPDATE heroes SET xp=?,gold=?,rank=?,stretch=?,prefs=?,counts=?,skills=?,focus=?,locked=?,revision=revision+1 WHERE id=? AND revision=?",p.xp,p.gold,p.rank,p.stretch,JSON.stringify(p.prefs),JSON.stringify(p.counts),JSON.stringify(p.skills),p.focus,JSON.stringify(p.locked),p.id,p.revision)
   check(changes===1,"存档已变化，请刷新后重试")

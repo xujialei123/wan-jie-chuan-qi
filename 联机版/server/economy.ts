@@ -1,3 +1,4 @@
+import {exchange} from '../shared/power.ts'
 import {canInherit} from '../shared/legacy.ts'
 import {jobs} from '../shared/data.ts'
 import {stock,quests,recipes,upgradeCost,packCost,skillCost,breakReq,resetDay,status} from '../shared/economy.ts'
@@ -20,7 +21,8 @@ export function preferences(p:Profile,v:Partial<Prefs>){
  check(v&&typeof v==='object'&&!Array.isArray(v),'设置无效')
  for(const [k,n] of Object.entries(v)){
   check(Object.hasOwn(defaults,k),'选项不存在')
-  if(k==='pickup')check(['manual','batch','auto'].includes(String(n))&&typeof n==='string','无效的拾取方式')
+  if(k==='notify')check(n==='all'||n==='up'||n==='off','提醒设置有误')
+  else if(k==='pickup')check(['manual','batch','auto'].includes(String(n))&&typeof n==='string','无效的拾取方式')
   else if(k==='quality')int(n,0,4)
   else if(k==='volume'||k==='musicVolume')int(n,0,100)
   else check(typeof n==='boolean','该选项需要开关')
@@ -28,7 +30,7 @@ export function preferences(p:Profile,v:Partial<Prefs>){
  p.prefs={...p.prefs,...v}
 }
 export const actions={
- equip:'穿戴',unequip:'卸下',lock:'物品锁',store:'存入仓库',withdraw:'取回物品',receive:'领取驿件',receiveAll:'批量取件',
+ autoWear:'一键换装',equip:'穿戴',unequip:'卸下',lock:'物品锁',store:'存入仓库',withdraw:'取回物品',receive:'领取驿件',receiveAll:'批量取件',
  buy:'商店购买',sell:'出售',salvage:'分解',craft:'合成',upgrade:'淬炼',expand:'扩容',claim:'完成任务',skill:'研习',advance:'突破',root:'选择灵根',form:'切换传承',prefs:'拾取设置',tonic:'使用清心露',learn:'参悟传承',glow:'解锁流萤'
 }
 export type Action=keyof typeof actions
@@ -42,6 +44,10 @@ export function change(s:Store,id:number,op:string,a:Action,d:Data){
   const info:Data={物品:t.name,数量:n}
   switch(a){
    case 'prefs':preferences(p,d.prefs);return {}
+   case 'autoWear':{
+    const v=exchange(p,d.worn,d.revision)
+    return {部位:v.parts.length,战力变化:v.delta,当前战力:v.after}
+   }
    case 'equip':{
     check(t.gear,'这不是装备')
     const slot=t.gear.slot,old=p.equipped[slot]

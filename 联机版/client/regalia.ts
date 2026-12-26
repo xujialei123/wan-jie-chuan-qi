@@ -1,3 +1,4 @@
+import {signed,comparison} from '../shared/power.ts'
 import {s,open,close,item,ask,tell} from './state.ts'
 import {c,now,image,text,btn,icon,hit,box,bar,tile,overlay,fade,gold,cream,pale,muted,red,jade,light,rule,words,gem,oval,drawIcon} from './art.ts'
 import {lineV,money,costLine} from './common.ts'
@@ -19,7 +20,7 @@ export function changeWear(p:Profile,slot:number,k?:string){
  const {lost,gained}=changes(was,to)
  const action=()=>k?item('equip',{k}):item('unequip',{slot})
  if(lost.length){
-  const body=['失去 '+lost.join('、'),gained.length?'获得 '+gained.join('、'):'换装会使当前套装效果失效。']
+  const body=['战力变化 '+signed(comparison(p,next).delta),'失去 '+lost.join('、'),gained.length?'获得 '+gained.join('、'):'换装会使当前套装效果失效。']
   ask(k?'更换套装':'卸下套装',body.join('\n'),'确认更换',action)
  }else action()
 }

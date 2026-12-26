@@ -1,5 +1,7 @@
 import {s,open,close,item,ask,tell,tab} from './state.ts'
 import {text,btn,icon,hit,box,bar,tile,overlay,pager,fade,gold,cream,pale,muted,red,jade,light,drawIcon,rule,words} from './art.ts'
+import {equipmentMark,preview,showPlan} from './character.ts'
+import {power,signed} from '../shared/power.ts'
 import {portrait} from './sprites.ts'
 import {changeWear,setPage,setLine} from './regalia.ts'
 import {group} from '../shared/sets.ts'
@@ -23,7 +25,10 @@ export function compare(t:Thing|undefined,x=86){
   const n=pieces(p.equipped)[idx],m=pieces(set)[idx]
   text(n===m?n+' 件':n+' → '+m+' 件',x+336,170,18,n===m?gold:m>n?jade:red,'right',true,103)
  }
- text(jobs[j].name+'  ·  '+realms[p.rank]+' '+level(p.xp)+'级',x+94,205,20,jobs[j].color,'left')
+ const v=t?.gear?preview(t,s.slot>=0):undefined
+ text('战力 '+power(p),x+94,205,20,jade,'left')
+ if(v)text((s.slot>=0?'卸下 ':'换上 ')+signed(v.delta),x+338,205,19,v.delta>0?jade:v.delta<0?red:pale,'right',false,125)
+ hit(x,149,341,76,'角色属性',()=>open('character'))
  ;(Object.keys(labels) as Key[]).forEach((key,i)=>{
   const col=i%2,row=Math.floor(i/2),u=x+col*181,y=414+row*34,d=+(b[key]-a[key]).toFixed(1),off=i<3?'':'%'
   text(labels[key],u,y,17,pale,'left',false,57)
@@ -126,14 +131,15 @@ export function inventory(){
   if(obj){
    const sel=s.slot<0&&s.key===obj.k&&(s.index===i||list[s.index]?.k!==s.key&&i===list.findIndex(a=>a.k===s.key))
    tile(obj.k,x,y,60,obj.n,sel,p.locked.includes(obj.k))
+   equipmentMark(describe(obj.k),x,y)
    hit(x-2,y-2,65,65,'物品·'+describe(obj.k).name,()=>{s.key=obj.k;s.slot=-1;s.index=i;s.qty=1})
   }else if(s.tab===2||s.off*25+i<(s.tab?60:ctx.capacity))box(x,y,60,60,'#091c269e','#355460',7)
  }
- if(all.length<=25)text(s.tab===2?'未领取  '+all.length+' 格':s.tab?'仓库  '+ctx.bank+' / 60 格':'同类物品自动叠放',640,612,20,pale)
+ if(all.length<=25)text(s.tab===2?'未领取  '+all.length+' 格':s.tab?'仓库  '+ctx.bank+' / 60 格':'↑↓ 数值为换上后的战力变化',640,612,18,pale)
  compare(t);equip()
  if(!s.frame){
   btn(84,600,162,52,p.stretch===5?'已扩至上限':'扩容',()=>ask('扩充行囊',formatCost(packCost(p.stretch))+'\n增加 6 个格子和 8 斤负重上限。','确认扩容',()=>item('expand')),p.stretch===5?'dim':'plain',21)
-  btn(261,600,157,52,'拾取设置',()=>open('settings'),'plain',20)
+  btn(261,600,157,52,'一键换装',showPlan,'on',20)
  }
  if(t)itemPanel(t,bag[t.key]||1)
  else empty(s.tab===2?'驿件':'物品')

@@ -18,9 +18,12 @@ function pickup(p:Prefs){
  quality.forEach((n,j)=>btn(241+j*137,403,126,59,n+'起',()=>pref({quality:j}),p.quality===j?'on':'plain'))
  btn(943,403,215,59,p.materials?'材料  开':'材料  关',()=>pref({materials:!p.materials}),p.materials?'on':'plain')
  text('只影响自动拾取，灵石始终自动收入。手选和一键没有品质限制。',258,499,20,pale,'left')
- text('掉落标签',94,581,25,gold,'left',true)
- btn(258,552,197,58,p.labels?'显示名称':'仅图标',()=>pref({labels:!p.labels}),p.labels?'on':'plain')
- text(s.practice?'离线物品只在本次练习期间有效。':'超重捡不到的物品留在地面，回城后请去驿站取回。',484,581,20,cream,'left',false,680)
+ text('掉落标签',94,551,25,gold,'left',true)
+ btn(258,525,197,53,p.labels?'显示名称':'仅图标',()=>pref({labels:!p.labels}),p.labels?'on':'plain')
+ text(s.practice?'离线物品只在本次练习期间有效。':'超重捡不到的物品留在地面，回城后请去驿站取回。',484,551,20,cream,'left',false,680)
+ text('装备提醒',94,629,25,gold,'left',true)
+ ;(['all','up','off'] as const).forEach((value,i)=>btn(258+i*209,602,194,53,['高级及以上','仅看战力提升','关闭提醒'][i],()=>pref({notify:value}),p.notify===value?'on':'plain',20))
+ text('回城后可查看对比',912,629,19,pale,'left')
 }
 function qualitySettings(p:Prefs){
  const opts:[string,'hd'|'fx'|'music'|'ambience',string][]=[
@@ -65,7 +68,7 @@ function guide(){
 }
 function account(){
  text('访客角色  ·  '+s.p!.name,112,265,30,gold,'left',true)
- words('请保留当前浏览器的站点数据。若想更换设备，在原设备生成接入码，在新设备的建角页选择“使用接入码”。新设备需在同一局域网且尚未创建过角色。',116,326,1010,21,pale,3)
+ words('请保留当前浏览器的站点数据。若想更换设备，在原设备生成接入码，在新设备的建角页选择“使用接入码”。两个设备需连接同一个服务器，新设备须尚未创建角色。',116,326,1010,21,pale,3)
  if(!s.frame){
   btn(115,436,270,66,'生成接入码',()=>{
    ask('授权另一台设备','接入码可以登录本账号下所有角色。\n仅在自己的设备输入，请勿转发或截图给别人。','生成',()=>send('code'))

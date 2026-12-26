@@ -58,6 +58,7 @@ export function contact(s:Store,id:number,other:number,action:'friend'|'block'|'
 }
 export function leaders(s:Store):Board{
  return {
+  power:s.all("SELECT name,"+s.job()+" job,rank,COALESCE("+s.counter('power')+",0) AS value FROM heroes ORDER BY value DESC,id LIMIT 50"),
   top:s.all("SELECT name,"+s.job()+" job,xp,rank FROM heroes ORDER BY rank DESC,xp DESC,id LIMIT 40"),
   races:s.all("SELECT h.name,r.zone,r.party_size,r.difficulty,min(r.elapsed) elapsed FROM records r JOIN heroes h ON h.id=r.owner WHERE r.win=1 GROUP BY r.zone,r.difficulty,r.party_size,h.id ORDER BY difficulty DESC,zone,party_size,elapsed LIMIT 80"),
   duels:s.all("SELECT name,"+s.counter('duels')+" wins FROM heroes WHERE "+s.counter('duels')+">0 ORDER BY wins DESC LIMIT 50"),

@@ -3949,6 +3949,15 @@ function grants(counts) {
   });
   return result;
 }
+function changes(was, next) {
+  const gained = [], lost = [];
+  regalia.forEach((set, i) => set.tiers.forEach(({ title, n }) => {
+    const label = set.name + " · " + title;
+    if (was[i] >= n && next[i] < n) lost.push(label);
+    if (was[i] < n && next[i] >= n) gained.push(label);
+  }));
+  return { gained, lost };
+}
 
 // shared/loot.ts
 var slots = "武器 头冠 衣甲 项链 手镯 戒指 腰带 靴子 护符 法宝".split(
@@ -3957,6 +3966,20 @@ var slots = "武器 头冠 衣甲 项链 手镯 戒指 腰带 靴子 护符 法�
 var quality = ["凡品", "中级", "高级", "极品", "神话"];
 var colors = ["#eee5d3", "#83daff", "#e79cff", "#ffcc5d", "#ff7179"];
 var mythNames = "烬天戈 镇渊刃 晦明冠 望舒簪 归戈铠 拢月衣 照骨珠 雁回链 逐日镯 听潮环 破军戒 定魂戒 天枢带 衡天带 泽鳞履 越川靴 渡夜符 摄星符 碧落莲 司命印".split(" ");
+var labels = {
+  atk: "攻击",
+  def: "防御",
+  max: "生命",
+  crit: "暴击",
+  pierce: "穿甲",
+  cut: "切割",
+  steal: "吸血",
+  speed: "攻速",
+  cdr: "减冷",
+  stride: "移速",
+  boss: "首领增伤",
+  heal: "治疗增效"
+};
 var zero = {
   atk: 0,
   def: 0,
@@ -4081,7 +4104,7 @@ function extra(s, max, resist) {
 }
 
 // shared/model.ts
-var defaults = { pickup: "batch", quality: 0, materials: true, fx: true, volume: 60, labels: true, hd: true, music: true, musicVolume: 48, ambience: true, aura: true };
+var defaults = { notify: "all", pickup: "batch", quality: 0, materials: true, fx: true, volume: 60, labels: true, hd: true, music: true, musicVolume: 48, ambience: true, aura: true };
 var RuleError = class extends Error {
 };
 function check(value, reason) {
@@ -4228,20 +4251,21 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.14.1";
+var version = "0.15.0";
+var reasons = ["辱骂骚扰", "虚假交易", "异常行为", "其他"];
 
 // shared/wire.ts
 var actors = ["name", "job", "i", "camp", "x", "y", "face", "moving", "hp", "max", "r", "shield", "flash", "stun", "pose", "air", "cast", "dash", "immune", "wind", "charge", "breakTime", "skill", "revive", "ward", "owner", "offline", "slow", "guild", "mark", "crime", "open", "safe", "aura"];
 var sheets = ["name", "job", "camp", "damage", "healed", "absorbed", "rescues", "dodges", "slain", "downs", "aided", "guarded"];
-function pack2(rows, keys, before) {
+function pack2(rows, keys2, before) {
   if (!before.length) return rows;
   const known = new Map(before.map((row) => [row.id, row]));
   return rows.map((row) => {
     const last = known.get(row.id);
     if (!last) return row;
     let values;
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
+    for (let i = 0; i < keys2.length; i++) {
+      const k = keys2[i];
       if (row[k] === last[k]) continue;
       if (!values) values = [row.id];
       values.push(i, row[k] ?? null);
@@ -4282,6 +4306,57 @@ var import_node_net = require("node:net");
 // server/store.ts
 var import_node_sqlite = require("node:sqlite");
 var import_node_crypto = require("node:crypto");
+
+// shared/power.ts
+var powerRevision = 1;
+var keys = Object.keys(labels);
+var base = Array.from({ length: 7 }, (_, i) => stats(i, []));
+var affixPoints = [32, 31, 26, 38, 19, 40, 30, 34, 32];
+var setPoints = [84, 83, 86, 82];
+function breakdown(p) {
+  const j = career(p), b = base[j], s = statBlock(p), set = pieces(p.equipped), perks = /* @__PURE__ */ new Set();
+  for (const k of p.equipped) if (k) {
+    const a = describe(k).gear.affix;
+    if (a >= 0) perks.add(a);
+  }
+  const attack = Math.round(440 + 10 * (s.atk - b.atk) + 3 * (s.crit - b.crit) + s.pierce * 1.94 + s.cut * 46 + s.speed * 3 + s.boss * 1.76);
+  const defense = Math.round(330 + (s.max - b.max) * 0.69 + (s.def - b.def) * 4.1 + s.steal * 8.2 + s.stride * 2.9);
+  const support = Math.round(130 + s.cdr * (j === 3 ? 5 : 3.85) + (j === 3 ? s.heal * 4.25 : 0) + (p.counts.lore ? 36 : 0));
+  const learned = 100 + p.skills.reduce((a, n, i) => a + n * [15, 16, 19][i], 0);
+  const effects = [...perks].reduce((a, n) => a + affixPoints[n], 0) + set.reduce((a, n, i) => a + (n >= 5 ? setPoints[i] : 0), 0);
+  return { attack, defense, support, learned, effects, total: attack + defense + support + learned + effects };
+}
+var power = (p) => breakdown(p).total;
+function comparison(p, worn) {
+  const next = { ...p, equipped: worn }, a = statBlock(p), b = statBlock(next);
+  const current = power(p), after = power(next);
+  const diff = keys.map((k) => ({ k, old: a[k], value: b[k], d: +(b[k] - a[k]).toFixed(1) })).filter((r) => r.d !== 0);
+  const parts = worn.map((k, i) => ({ i, was: p.equipped[i], key: k })).filter((v) => v.key !== v.was);
+  return { current, after, delta: after - current, diff, parts, worn, ...changes(pieces(p.equipped), pieces(worn)) };
+}
+function exchange(p, worn, revision) {
+  check(p.revision === revision, "物品或属性已变化，请重新预览");
+  check(Array.isArray(worn) && worn.length === slots.length, "换装方案无效");
+  const copy = { ...p, bag: { ...p.bag }, equipped: p.equipped.slice() };
+  for (let i = 0; i < slots.length; i++) {
+    const want = worn[i], was = p.equipped[i];
+    if (was === want) continue;
+    check(typeof want === "string" && describe(want).gear?.slot === i, "装备部位不匹配");
+    check(!p.locked.includes(want) && (!was || !p.locked.includes(was)), "一键换装会保留已锁装备");
+    check(amount(p.bag, want) > 0, "包裹缺少指定装备");
+    take(copy, want, 1, true);
+    if (was) add(copy.bag, was, 1);
+    copy.equipped[i] = want;
+  }
+  safe(copy);
+  const info = comparison(p, copy.equipped);
+  check(!info.lost.length, "请保留当前套装效果");
+  check(info.delta > 0, "此方案没有提升战力");
+  p.bag = copy.bag;
+  p.equipped = copy.equipped;
+  counted(p, "equip", info.parts.length);
+  return info;
+}
 
 // server/schema.ts
 var migrations = [`
@@ -4386,6 +4461,25 @@ CREATE TABLE wx_devices(
  device TEXT PRIMARY KEY REFERENCES devices(key) ON DELETE CASCADE,
  kind TEXT NOT NULL CHECK(kind IN ('local','test','wechat')), created INTEGER NOT NULL
 );
+`, `
+CREATE TABLE letters(
+ id INTEGER PRIMARY KEY, sender INTEGER NOT NULL REFERENCES heroes,
+ recipient INTEGER NOT NULL REFERENCES heroes, nonce TEXT NOT NULL, body TEXT NOT NULL,
+ created INTEGER NOT NULL, opened INTEGER NOT NULL DEFAULT 0,
+ UNIQUE(sender,nonce), CHECK(sender<>recipient)
+);
+CREATE INDEX letters_sent ON letters(sender,recipient,id DESC);
+CREATE INDEX letters_arrived ON letters(recipient,sender,opened,id DESC);
+CREATE TABLE objections(
+ id INTEGER PRIMARY KEY, reporter INTEGER NOT NULL REFERENCES heroes, target INTEGER NOT NULL REFERENCES heroes,
+ nonce TEXT NOT NULL, reason INTEGER NOT NULL, details TEXT NOT NULL, evidence TEXT NOT NULL, created INTEGER NOT NULL,
+ status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','reviewed','dismissed')), handled INTEGER NOT NULL DEFAULT 0,
+ UNIQUE(reporter,nonce),CHECK(reporter<>target)
+);
+CREATE INDEX report_status ON objections(status,created DESC);
+CREATE TABLE silences(
+ owner INTEGER PRIMARY KEY REFERENCES heroes, reason TEXT NOT NULL, expires INTEGER NOT NULL
+);
 `];
 
 // server/postgres.ts
@@ -4484,9 +4578,9 @@ var digest = (key) => (0, import_node_crypto.createHash)("sha256").update(key).d
 var Store = class {
   db;
   sql = /* @__PURE__ */ new Map();
-  constructor(file) {
-    if (typeof file !== "string") {
-      const db2 = this.db = new Postgres(file);
+  constructor(file2) {
+    if (typeof file2 !== "string") {
+      const db2 = this.db = new Postgres(file2);
       try {
         const version3 = Number(this.get("SELECT version FROM game_schema WHERE id=1")?.version);
         check(Number.isInteger(version3) && version3 >= 0 && version3 <= pgMigrations.length, "数据库版本异常或过新");
@@ -4496,19 +4590,33 @@ var Store = class {
             this.run("UPDATE game_schema SET version=? WHERE id=1", i + 1);
           });
         }
+        this.powerCache();
       } catch (e) {
         db2.close();
         throw e;
       }
       return;
     }
-    this.db = new import_node_sqlite.DatabaseSync(file);
+    this.db = new import_node_sqlite.DatabaseSync(file2);
     this.db.exec("PRAGMA foreign_keys=ON;PRAGMA busy_timeout=3500;PRAGMA journal_mode=WAL;PRAGMA synchronous=FULL;");
     const version2 = Number(this.db.prepare("PRAGMA user_version").get()?.user_version);
     check(version2 <= migrations.length, "数据库版本过新，请更新服务端");
     for (let i = version2; i < migrations.length; i++) {
       this.tx(() => this.db.exec(migrations[i] + ";PRAGMA user_version=" + (i + 1)));
     }
+    this.powerCache();
+  }
+  // Old saves only need projected power for the board. No inventory rewrite or economic operation.
+  powerCache() {
+    const rows = this.all("SELECT id FROM heroes WHERE COALESCE(" + this.counter("powerVer") + ",0)<>?", powerRevision);
+    for (let i = 0; i < rows.length; i += 100) this.tx(() => {
+      for (const { id } of rows.slice(i, i + 100)) {
+        const p = this.profile(id);
+        p.counts.power = power(p);
+        p.counts.powerVer = powerRevision;
+        this.run("UPDATE heroes SET counts=? WHERE id=? AND revision=?", JSON.stringify(p.counts), id, p.revision);
+      }
+    });
   }
   close() {
     this.db.close();
@@ -4638,10 +4746,12 @@ var Store = class {
   save(p) {
     check(this.db.isTransaction, "存档需要事务");
     safe(p);
+    p.counts.power = power(p);
+    p.counts.powerVer = powerRevision;
     int(p.gold, 0, 2 ** 45);
     int(p.xp, 0, 2 ** 45);
-    const { changes } = this.run("UPDATE heroes SET xp=?,gold=?,rank=?,stretch=?,prefs=?,counts=?,skills=?,focus=?,locked=?,revision=revision+1 WHERE id=? AND revision=?", p.xp, p.gold, p.rank, p.stretch, JSON.stringify(p.prefs), JSON.stringify(p.counts), JSON.stringify(p.skills), p.focus, JSON.stringify(p.locked), p.id, p.revision);
-    check(changes === 1, "存档已变化，请刷新后重试");
+    const { changes: changes2 } = this.run("UPDATE heroes SET xp=?,gold=?,rank=?,stretch=?,prefs=?,counts=?,skills=?,focus=?,locked=?,revision=revision+1 WHERE id=? AND revision=?", p.xp, p.gold, p.rank, p.stretch, JSON.stringify(p.prefs), JSON.stringify(p.counts), JSON.stringify(p.skills), p.focus, JSON.stringify(p.locked), p.id, p.revision);
+    check(changes2 === 1, "存档已变化，请刷新后重试");
     const old = this.all("SELECT area,sku,qty FROM items WHERE owner=?", p.id);
     const wear = {};
     for (const [slot, k] of p.equipped.entries()) if (k) {
@@ -4818,12 +4928,12 @@ var Access = class {
 var limit = new Throttle();
 var bearer = (r) => r.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1] || "";
 var Wechat = class {
-  constructor(db2, access2, appid = process.env.WJ_WX_APPID, secret = process.env.WJ_WX_SECRET, exchange = fetch) {
+  constructor(db2, access2, appid = process.env.WJ_WX_APPID, secret = process.env.WJ_WX_SECRET, exchange2 = fetch) {
     this.db = db2;
     this.access = access2;
     this.appid = appid;
     this.secret = secret;
-    this.exchange = exchange;
+    this.exchange = exchange2;
   }
   db;
   access;
@@ -5109,6 +5219,162 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0", access2) {
 
 // server/main.ts
 var import_node_sqlite2 = require("node:sqlite");
+
+// server/society.ts
+function guild(s, id) {
+  return s.get("SELECT g.id,g.name,g.chief,g.score,(SELECT count(*) FROM members WHERE guild=g.id) n FROM guilds g JOIN members m ON m.guild=g.id WHERE m.hero=?", id);
+}
+function guildList(s) {
+  return s.all("SELECT g.id,g.name,g.chief,g.score,count(*) n FROM guilds g JOIN members m ON m.guild=g.id GROUP BY g.id ORDER BY g.score DESC,g.id");
+}
+function clan(s, id) {
+  const g = guild(s, id);
+  return !g ? [] : s.all("SELECT h.id,h.name," + s.job("h") + " job,m.merit FROM members m JOIN heroes h ON h.id=m.hero WHERE m.guild=? ORDER BY m.merit DESC", g.id);
+}
+function establish(s, id, input) {
+  const name = normalizeName(input), norm = name.toLowerCase();
+  s.tx(() => {
+    check(!guild(s, id), "已加入宗门，请先退出");
+    check(!s.get("SELECT 1 FROM guilds WHERE norm=?", norm), "宗门名称已被使用");
+    const now = Date.now(), gid = s.get("INSERT INTO guilds(name,norm,chief,created) VALUES(?,?,?,?) RETURNING id", name, norm, id, now).id;
+    s.run("INSERT INTO members(hero,guild,joined) VALUES(?,?,?)", id, gid, now);
+  });
+}
+function enlist(s, id, gid) {
+  int(gid, 1);
+  s.tx(() => {
+    check(!guild(s, id), "已经加入其他宗门");
+    check(s.get("SELECT 1 FROM guilds WHERE id=?", gid), "宗门已解散");
+    check(s.get("SELECT count(*) n FROM members WHERE guild=?", gid).n < 40, "宗门已满");
+    s.run("INSERT INTO members(hero,guild,joined) VALUES(?,?,?)", id, gid, Date.now());
+  });
+}
+function leaveClan(s, id, target, transfer = false) {
+  s.tx(() => {
+    const g = guild(s, id);
+    check(g, "尚未加入宗门");
+    if (target) {
+      check(id === g.chief && id !== target && guild(s, target)?.id === g.id, "只有宗主可管理成员");
+      if (transfer) s.run("UPDATE guilds SET chief=? WHERE id=?", target, g.id);
+      else s.run("DELETE FROM members WHERE hero=?", target);
+    } else if (id === g.chief) {
+      check(g.n === 1, "请先移交宗主");
+      s.run("DELETE FROM guilds WHERE id=?", g.id);
+    } else s.run("DELETE FROM members WHERE hero=?", id);
+  });
+}
+function blocked(s, a, b) {
+  return !!s.get("SELECT 1 FROM contacts WHERE type='block' AND ((owner=? AND other=?) OR (owner=? AND other=?))", a, b, b, a);
+}
+function contact(s, id, other, action) {
+  check(id !== other && s.get("SELECT 1 FROM heroes WHERE id=?", other), "无效角色");
+  s.tx(() => {
+    if (action === "friend") check(!blocked(s, id, other), "双方不可建立关系");
+    s.run("DELETE FROM contacts WHERE (owner=? AND other=?) OR (owner=? AND other=? AND type='friend')", id, other, other, id);
+    if (action === "remove") return;
+    s.run("INSERT INTO contacts VALUES(?,?,?)", id, other, action);
+    if (action === "friend") s.run("INSERT INTO contacts VALUES(?,?,'friend')", other, id);
+  });
+}
+function leaders(s) {
+  return {
+    power: s.all("SELECT name," + s.job() + " job,rank,COALESCE(" + s.counter("power") + ",0) AS value FROM heroes ORDER BY value DESC,id LIMIT 50"),
+    top: s.all("SELECT name," + s.job() + " job,xp,rank FROM heroes ORDER BY rank DESC,xp DESC,id LIMIT 40"),
+    races: s.all("SELECT h.name,r.zone,r.party_size,r.difficulty,min(r.elapsed) elapsed FROM records r JOIN heroes h ON h.id=r.owner WHERE r.win=1 GROUP BY r.zone,r.difficulty,r.party_size,h.id ORDER BY difficulty DESC,zone,party_size,elapsed LIMIT 80"),
+    duels: s.all("SELECT name," + s.counter("duels") + " wins FROM heroes WHERE " + s.counter("duels") + ">0 ORDER BY wins DESC LIMIT 50"),
+    guilds: guildList(s).slice(0, 40)
+  };
+}
+
+// server/post.ts
+function allowedSpeech(db2, id, now) {
+  const mute = db2.get("SELECT expires FROM silences WHERE owner=? AND expires>?", id, now);
+  check(!mute, "当前角色暂不能发言");
+}
+function clean(v, optional = false) {
+  check(typeof v === "string", "内容格式不正确");
+  const msg = v.replace(/[\x00-\x1f\x7f-\x9f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").trim();
+  check((optional || msg.length > 0) && [...msg].length <= 60, "内容限 1–60 个字");
+  return msg;
+}
+function nonce(v) {
+  check(typeof v === "string" && /^[a-zA-Z0-9_-]{8,80}$/.test(v), "消息编号无效");
+  return v;
+}
+function friends(db2, a, b) {
+  check(a !== b && !blocked(db2, a, b) && db2.get("SELECT 1 FROM contacts x JOIN contacts y ON x.owner=y.other AND x.other=y.owner WHERE x.owner=? AND x.other=? AND x.type='friend' AND y.type='friend'", a, b), "仅限好友之间传书");
+}
+function threads(h, u) {
+  if (!u?.link) return;
+  const id = u.id;
+  const rows = h.db.all(
+    "SELECT x.other,MAX(m.id) AS recent,SUM(CASE WHEN m.recipient=? AND m.opened=0 THEN 1 ELSE 0 END) AS unread FROM contacts x JOIN contacts y ON x.owner=y.other AND x.other=y.owner JOIN letters m ON ((m.sender=x.owner AND m.recipient=x.other) OR (m.sender=x.other AND m.recipient=x.owner)) WHERE x.owner=? AND x.type='friend' AND y.type='friend' GROUP BY x.other ORDER BY recent DESC",
+    id,
+    id
+  );
+  u.send({ t: "threads", rows });
+}
+function read(h, u, other, before) {
+  const id = u.id, db2 = h.db;
+  friends(db2, id, other);
+  const rows = db2.all("SELECT id,sender,recipient,body,created,opened FROM letters WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND id<? ORDER BY id DESC LIMIT 6", id, other, other, id, before || Number.MAX_SAFE_INTEGER);
+  const older = rows.length > 5;
+  if (older) rows.pop();
+  const unread = rows.filter((m) => m.recipient === id && !m.opened);
+  if (unread.length) {
+    const at = Date.now();
+    db2.run("UPDATE letters SET opened=? WHERE recipient=? AND opened=0 AND id IN (" + unread.map(() => "?").join(",") + ")", at, id, ...unread.map((m) => m.id));
+    for (const a of unread) a.opened = at;
+    threads(h, u);
+  }
+  u.send({ t: "letters", other, rows: rows.reverse(), older, before });
+}
+function deliver(h, u, other, d) {
+  const from = u.id, db2 = h.db, rid = nonce(d.rid);
+  const now = Date.now(), l = u.link;
+  friends(db2, from, other);
+  const text = clean(d.text);
+  if (db2.get("SELECT id FROM letters WHERE sender=? AND nonce=?", from, rid)) {
+    threads(h, u);
+    return;
+  }
+  allowedSpeech(db2, from, now);
+  check(now - l.lastMsg >= 950, "发言过快");
+  db2.tx(() => {
+    const summary = db2.get("SELECT count(*) AS n,max(created) AS latest FROM letters WHERE sender=? AND recipient=? AND opened=0", from, other);
+    check(summary.n < 50, "对方待查收的信件较多，请等候回复");
+    check(!summary.latest || now - summary.latest >= 950, "发言过快");
+    db2.run("INSERT INTO letters(sender,recipient,nonce,body,created) VALUES(?,?,?,?,?)", from, other, rid, text, now);
+    const cutoff = db2.get("SELECT id FROM letters WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?) ORDER BY id DESC LIMIT 1 OFFSET 119", from, other, other, from);
+    if (cutoff) db2.run("DELETE FROM letters WHERE opened>0 AND id<? AND ((sender=? AND recipient=?) OR (sender=? AND recipient=?))", cutoff.id, from, other, other, from);
+  });
+  l.lastMsg = now;
+  threads(h, u);
+  threads(h, h.online.get(other));
+}
+function file(h, u, target, d) {
+  const reporter = u.id, db2 = h.db, rid = nonce(d.rid), reason = int(d.reason, 0, reasons.length - 1);
+  const details2 = clean(d.text ?? "", true), message = int(d.message ?? 0, 0, Number.MAX_SAFE_INTEGER), now = Date.now();
+  const id = db2.tx(() => {
+    const existing = db2.get("SELECT id FROM objections WHERE reporter=? AND nonce=?", reporter, rid);
+    if (existing) return existing.id;
+    const proof = message ? db2.get("SELECT id,body,created FROM letters WHERE id=? AND sender=? AND recipient=?", message, target, reporter) : void 0;
+    check(!message || proof, "这封信件不能作为证据");
+    check(target !== reporter && (proof || h.online.has(target) || db2.get("SELECT 1 FROM contacts WHERE owner=? AND other=?", reporter, target)), "请选择接触过的角色");
+    check(!db2.get("SELECT id FROM objections WHERE reporter=? AND target=? AND created>?", reporter, target, now - 6e4), "刚刚已经提交，请稍后再试");
+    const recent = db2.get("SELECT count(*) AS n FROM objections WHERE reporter=? AND created>?", reporter, now - 36e5);
+    check(recent.n < 12, "提交过于频繁");
+    return db2.get("INSERT INTO objections(reporter,target,nonce,reason,details,evidence,created) VALUES(?,?,?,?,?,?,?) RETURNING id", reporter, target, rid, reason, details2, proof ? JSON.stringify(proof) : "", now).id;
+  });
+  u.send({ t: "filed", id });
+}
+function post(h, u, d) {
+  if (d.t === "threads") return threads(h, u);
+  const other = int(d.other, 1);
+  if (d.t === "mailbox") read(h, u, other, int(d.before ?? 0, 0, Number.MAX_SAFE_INTEGER));
+  if (d.t === "letter") deliver(h, u, other, d);
+  if (d.t === "report") file(h, u, other, d);
+}
 
 // shared/ground.ts
 var pillars = [
@@ -5558,7 +5824,8 @@ function preferences(p, v) {
   check(v && typeof v === "object" && !Array.isArray(v), "设置无效");
   for (const [k, n] of Object.entries(v)) {
     check(Object.hasOwn(defaults, k), "选项不存在");
-    if (k === "pickup") check(["manual", "batch", "auto"].includes(String(n)) && typeof n === "string", "无效的拾取方式");
+    if (k === "notify") check(n === "all" || n === "up" || n === "off", "提醒设置有误");
+    else if (k === "pickup") check(["manual", "batch", "auto"].includes(String(n)) && typeof n === "string", "无效的拾取方式");
     else if (k === "quality") int(n, 0, 4);
     else if (k === "volume" || k === "musicVolume") int(n, 0, 100);
     else check(typeof n === "boolean", "该选项需要开关");
@@ -5566,6 +5833,7 @@ function preferences(p, v) {
   p.prefs = { ...p.prefs, ...v };
 }
 var actions = {
+  autoWear: "一键换装",
   equip: "穿戴",
   unequip: "卸下",
   lock: "物品锁",
@@ -5600,6 +5868,10 @@ function change(s, id, op, a, d) {
       case "prefs":
         preferences(p, d.prefs);
         return {};
+      case "autoWear": {
+        const v = exchange(p, d.worn, d.revision);
+        return { 部位: v.parts.length, 战力变化: v.delta, 当前战力: v.after };
+      }
       case "equip": {
         check(t.gear, "这不是装备");
         const slot = t.gear.slot, old = p.equipped[slot];
@@ -5779,10 +6051,10 @@ function fate(h, u, d, op) {
 }
 
 // shared/rifts.ts
-var base = { service: "", pay: {}, reward: {}, mines: [], hp: 1, obstacles: [] };
+var base2 = { service: "", pay: {}, reward: {}, mines: [], hp: 1, obstacles: [] };
 var rifts = [
   {
-    ...base,
+    ...base2,
     name: "断旌原",
     scene: "brokenflag",
     danger: 6,
@@ -5798,7 +6070,7 @@ var rifts = [
     nests: [{ i: 0, x: 610, y: 900 }, { i: 3, x: 628, y: 1320 }, { i: 5, x: 1044, y: 484 }, { i: 1, x: 1526, y: 1380 }, { i: 15, x: 1178, y: 941 }]
   },
   {
-    ...base,
+    ...base2,
     name: "盐骨泽",
     scene: "brine",
     danger: 7,
@@ -5814,7 +6086,7 @@ var rifts = [
     nests: [{ i: 8, x: 643, y: 1050 }, { i: 9, x: 710, y: 1380 }, { i: 10, x: 1300, y: 765 }, { i: 8, x: 1555, y: 1310 }, { i: 16, x: 1150, y: 990 }]
   },
   {
-    ...base,
+    ...base2,
     name: "倒渡津",
     scene: "ferry",
     danger: 8,
@@ -6084,8 +6356,8 @@ var residents = roster.map(([name, work2, color, story, line, service, action, f
   y: i % 2 ? 1240 : 1160
 }));
 function errand(p, i) {
-  const job = residents[i].job, step = p.counts["errand" + i] || 0, base3 = p.counts["base" + i] || 0;
-  const v = job.key ? (p.counts[job.key] || 0) - base3 : Number(Object.entries(job.pay).every(([k, n]) => (p.bag[k] || 0) >= n && !p.locked.includes(k)));
+  const job = residents[i].job, step = p.counts["errand" + i] || 0, base4 = p.counts["base" + i] || 0;
+  const v = job.key ? (p.counts[job.key] || 0) - base4 : Number(Object.entries(job.pay).every(([k, n]) => (p.bag[k] || 0) >= n && !p.locked.includes(k)));
   const progress = step === 2 ? job.n : step === 0 ? 0 : Math.min(job.n, Math.max(0, v));
   return { step, progress, ready: step === 1 && v >= job.n };
 }
@@ -6524,8 +6796,8 @@ function evade(w, t) {
   }
   return true;
 }
-function lose(w, t, base3, source, knock = false, style = "", color = "#ffac94") {
-  let n = Math.max(1, Math.round(base3)), taken = Math.min(t.shield, n);
+function lose(w, t, base4, source, knock = false, style = "", color = "#ffac94") {
+  let n = Math.max(1, Math.round(base4)), taken = Math.min(t.shield, n);
   t.shield -= taken;
   n -= taken;
   const actual = Math.min(t.hp, n);
@@ -6578,10 +6850,10 @@ function lose(w, t, base3, source, knock = false, style = "", color = "#ffac94")
   if (!t.hp) w.down(t, source);
   return actual;
 }
-function monsterHurt(w, e, t, power, knock = false) {
+function monsterHurt(w, e, t, power2, knock = false) {
   if (!t.hp || evade(w, t)) return;
   const defense = t instanceof Player ? t.stats.def : 12;
-  const v = power * w.harmScale * 100 / (100 + defense);
+  const v = power2 * w.harmScale * 100 / (100 + defense);
   lose(w, t, v, e, knock, "−");
 }
 function strike(w, p, t, m, pet, secondary = false, slot = p.skill) {
@@ -6913,7 +7185,7 @@ function mind(w, e) {
   const { clear: clear4, move: move6, seek: seek4, pillars: pillars3 } = w.ground;
   e.tick(tick);
   if (e.stun > 0 || e.hp <= 0) return;
-  const [, , speed, reach, wind, rest, power, , aggro] = mobs[e.i];
+  const [, , speed, reach, wind, rest, power2, , aggro] = mobs[e.i];
   const boss = e.boss, rage = boss && e.hp / e.max < 0.22, half = e.hp / e.max <= 0.5;
   const victims = w.opponents(e);
   if (!victims.length) return;
@@ -6943,7 +7215,7 @@ function mind(w, e) {
     e.charge -= n;
     e.moving = true;
     for (const t of victims) if (!e.hitSet.has(t.id) && dist(e, t) < e.r + t.r + 14) {
-      monsterHurt(w, e, t, power * (boss ? 1.65 : 1), true);
+      monsterHurt(w, e, t, power2 * (boss ? 1.65 : 1), true);
       e.hitSet.add(t.id);
     }
     if (!ok || e.charge <= 0) {
@@ -6981,7 +7253,7 @@ function mind(w, e) {
     for (const z of zones) w.fx(kind2, line ? c.from : z, color, c.r, spell || tide2 || nova ? 0.64 : 0.48, z, e.i === 14 ? "ice" : "");
     for (const t of victims) {
       const hit = tide2 ? dist(c.to, t) > c.r : nova ? dist(c.from, t) > 82 && dist(c.from, t) <= c.r : line ? segment(c.from, c.to, t) <= c.r + t.r * 0.4 : zones.some((z) => dist(z, t) <= c.r + t.r * 0.4);
-      if (hit && (spell || tide2 || nova || clear4(c.from, t))) monsterHurt(w, e, t, power * (spell && boss ? 1.3 : tide2 ? 1.55 : 1), e.i === 5 || e.i === 3 || boss);
+      if (hit && (spell || tide2 || nova || clear4(c.from, t))) monsterHurt(w, e, t, power2 * (spell && boss ? 1.3 : tide2 ? 1.55 : 1), e.i === 5 || e.i === 3 || boss);
     }
     if (tide2) {
       e.breakTime = e.stun = 1.6;
@@ -7464,13 +7736,13 @@ var DropBoard = class {
   for(id) {
     return this.piles.get(id) || [];
   }
-  award(owner, nonce, center, prizes, meta = {}) {
-    const result = this.s.tx(() => this.prepare(owner, nonce, center, prizes, meta));
+  award(owner, nonce2, center, prizes, meta = {}) {
+    const result = this.s.tx(() => this.prepare(owner, nonce2, center, prizes, meta));
     this.attach(owner, result.created);
     return result;
   }
-  prepare(owner, nonce, center, prizes, meta = {}) {
-    const op = "drop:" + this.room + ":" + nonce;
+  prepare(owner, nonce2, center, prizes, meta = {}) {
+    const op = "drop:" + this.room + ":" + nonce2;
     const created = [];
     const p = this.s.apply(owner, op, meta.chest ? "开启宝匣" : "击败", (p2) => {
       resetDay(p2);
@@ -8270,7 +8542,7 @@ function defend(w, e, c) {
     }
   });
 }
-function resolve3(w, e, c, power) {
+function resolve3(w, e, c, power2) {
   const state = w.rite;
   const safe2 = state.active.filter((i) => state.progress[i] === 1).map((i) => w.land.points[i]);
   const win = safe2.length === state.active.length;
@@ -8279,7 +8551,7 @@ function resolve3(w, e, c, power) {
     state.lost.push(state.active[0]);
     e.hp = Math.min(e.max, e.hp + Math.round(0.04 * e.max));
     w.fx("nova", c.to, "#ff815e", 315, 0.8);
-    for (const u of w.opponents(e)) if (dist(c.to, u) <= 315) monsterHurt(w, e, u, power * 1.65, true);
+    for (const u of w.opponents(e)) if (dist(c.to, u) <= 315) monsterHurt(w, e, u, power2 * 1.65, true);
     if (state.lost.length >= 3) {
       w.resetBoss(e, "三旗尽失，饕餮吞火重生");
       return;
@@ -8287,7 +8559,7 @@ function resolve3(w, e, c, power) {
     w.broadcast("失守一旗  ·  饕餮回复 4% 气血");
   } else if (!flags) {
     w.fx("wave", e, w.zone === 1 ? "#83ffe1" : "#c3a1ff", 530, 0.86);
-    for (const u of w.opponents(e)) if (!safe2.some((z) => dist(z, u) <= c.r)) monsterHurt(w, e, u, power * 1.86, true);
+    for (const u of w.opponents(e)) if (!safe2.some((z) => dist(z, u) <= c.r)) monsterHurt(w, e, u, power2 * 1.86, true);
     if (!win && w.zone === 1) w.broadcast(safe2.length ? "水闸独撑，洪流未尽" : "双闸失守");
   }
   if (win) {
@@ -8352,7 +8624,7 @@ function cast(w, e, a) {
 function mythMind(w, e) {
   e.tick(tick);
   if (e.hp <= 0) return;
-  const [, , speed, reach, , rest, power, , aggro] = mobs[e.i];
+  const [, , speed, reach, , rest, power2, , aggro] = mobs[e.i];
   const units = w.opponents(e);
   const nearby = units.filter((a2) => dist(a2, e) < 1040 && !a2.offline);
   if (!nearby.length) {
@@ -8378,13 +8650,13 @@ function mythMind(w, e) {
     e.pose = 0.36;
     e.cd = rest * (e.hp < e.max * 0.24 ? 0.72 : 1);
     if (c.kind === "ritual") {
-      resolve3(w, e, c, power);
+      resolve3(w, e, c, power2);
       return;
     }
     const rays = c.kind === "rays", zones = c.extra || [c.to], col = ["#ff9260", "#a0f666", "#cd9bfa"][w.zone];
     for (const z of zones) w.fx(rays ? "blade" : w.zone === 2 ? "foxfire" : "glacier", rays ? c.from : z, col, c.r, 0.54, z);
     for (const u of units) if (zones.some((z) => (rays ? segment(c.from, z, u) : dist(z, u)) <= c.r)) {
-      monsterHurt(w, e, u, power * (rays ? 1.05 : 1.28), true);
+      monsterHurt(w, e, u, power2 * (rays ? 1.05 : 1.28), true);
     }
     return;
   }
@@ -8566,71 +8838,6 @@ function riftAction(h, u, d) {
 
 // server/hub.ts
 var import_node_crypto7 = require("node:crypto");
-
-// server/society.ts
-function guild(s, id) {
-  return s.get("SELECT g.id,g.name,g.chief,g.score,(SELECT count(*) FROM members WHERE guild=g.id) n FROM guilds g JOIN members m ON m.guild=g.id WHERE m.hero=?", id);
-}
-function guildList(s) {
-  return s.all("SELECT g.id,g.name,g.chief,g.score,count(*) n FROM guilds g JOIN members m ON m.guild=g.id GROUP BY g.id ORDER BY g.score DESC,g.id");
-}
-function clan(s, id) {
-  const g = guild(s, id);
-  return !g ? [] : s.all("SELECT h.id,h.name," + s.job("h") + " job,m.merit FROM members m JOIN heroes h ON h.id=m.hero WHERE m.guild=? ORDER BY m.merit DESC", g.id);
-}
-function establish(s, id, input) {
-  const name = normalizeName(input), norm = name.toLowerCase();
-  s.tx(() => {
-    check(!guild(s, id), "已加入宗门，请先退出");
-    check(!s.get("SELECT 1 FROM guilds WHERE norm=?", norm), "宗门名称已被使用");
-    const now = Date.now(), gid = s.get("INSERT INTO guilds(name,norm,chief,created) VALUES(?,?,?,?) RETURNING id", name, norm, id, now).id;
-    s.run("INSERT INTO members(hero,guild,joined) VALUES(?,?,?)", id, gid, now);
-  });
-}
-function enlist(s, id, gid) {
-  int(gid, 1);
-  s.tx(() => {
-    check(!guild(s, id), "已经加入其他宗门");
-    check(s.get("SELECT 1 FROM guilds WHERE id=?", gid), "宗门已解散");
-    check(s.get("SELECT count(*) n FROM members WHERE guild=?", gid).n < 40, "宗门已满");
-    s.run("INSERT INTO members(hero,guild,joined) VALUES(?,?,?)", id, gid, Date.now());
-  });
-}
-function leaveClan(s, id, target, transfer = false) {
-  s.tx(() => {
-    const g = guild(s, id);
-    check(g, "尚未加入宗门");
-    if (target) {
-      check(id === g.chief && id !== target && guild(s, target)?.id === g.id, "只有宗主可管理成员");
-      if (transfer) s.run("UPDATE guilds SET chief=? WHERE id=?", target, g.id);
-      else s.run("DELETE FROM members WHERE hero=?", target);
-    } else if (id === g.chief) {
-      check(g.n === 1, "请先移交宗主");
-      s.run("DELETE FROM guilds WHERE id=?", g.id);
-    } else s.run("DELETE FROM members WHERE hero=?", id);
-  });
-}
-function blocked(s, a, b) {
-  return !!s.get("SELECT 1 FROM contacts WHERE type='block' AND ((owner=? AND other=?) OR (owner=? AND other=?))", a, b, b, a);
-}
-function contact(s, id, other, action) {
-  check(id !== other && s.get("SELECT 1 FROM heroes WHERE id=?", other), "无效角色");
-  s.tx(() => {
-    if (action === "friend") check(!blocked(s, id, other), "双方不可建立关系");
-    s.run("DELETE FROM contacts WHERE (owner=? AND other=?) OR (owner=? AND other=? AND type='friend')", id, other, other, id);
-    if (action === "remove") return;
-    s.run("INSERT INTO contacts VALUES(?,?,?)", id, other, action);
-    if (action === "friend") s.run("INSERT INTO contacts VALUES(?,?,'friend')", other, id);
-  });
-}
-function leaders(s) {
-  return {
-    top: s.all("SELECT name," + s.job() + " job,xp,rank FROM heroes ORDER BY rank DESC,xp DESC,id LIMIT 40"),
-    races: s.all("SELECT h.name,r.zone,r.party_size,r.difficulty,min(r.elapsed) elapsed FROM records r JOIN heroes h ON h.id=r.owner WHERE r.win=1 GROUP BY r.zone,r.difficulty,r.party_size,h.id ORDER BY difficulty DESC,zone,party_size,elapsed LIMIT 80"),
-    duels: s.all("SELECT name," + s.counter("duels") + " wins FROM heroes WHERE " + s.counter("duels") + ">0 ORDER BY wins DESC LIMIT 50"),
-    guilds: guildList(s).slice(0, 40)
-  };
-}
 
 // server/member.ts
 var Link = class {
@@ -9122,6 +9329,7 @@ var Hub = class {
     u.setProfile(p);
     this.social();
     this.extras(u);
+    threads(this, u);
     if (u.room && u.fighter) u.send({ t: "frame", f: u.room.snapshot(u.fighter) });
   }
   close(l) {
@@ -9228,6 +9436,7 @@ var Hub = class {
     check(typeof d.text === "string", "消息无效");
     const text = d.text.trim().replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "");
     check(text && [...text].length <= 60, "消息应为 1–60 个字");
+    allowedSpeech(this.db, u.id, now);
     const msg = { id: u.id, name: u.name, channel, text, at: now };
     l.lastMsg = now;
     for (const v of this.online.values()) {
@@ -9301,6 +9510,10 @@ var Hub = class {
     }
     if (t === "chat") {
       this.chat(u, d);
+      return;
+    }
+    if (t === "letter" || t === "threads" || t === "mailbox" || t === "report") {
+      post(this, u, d);
       return;
     }
     if (t === "home" && r && p) {
@@ -9505,8 +9718,8 @@ var import_node_crypto8 = require("node:crypto");
 var ips = Object.entries((0, import_node_os.networkInterfaces)()).flatMap(([name, arr]) => (arr || []).filter((n) => n.family === "IPv4" && localIp(n.address)).map((n) => ({ ...n, name })));
 var pick = ips.find((i) => i.address === process.env.WJ_HOST) || ips.find((i) => /wlan|wi-?fi|无线/i.test(i.name)) || ips.find((i) => !i.internal && !/virtual|docker|wsl|hyper|vethernet/i.test(i.name)) || ips.find((i) => i.internal);
 if (!pick || process.env.WJ_HOST && pick.address !== process.env.WJ_HOST) throw Error("指定的局域网 IP 不在本机");
-var base2 = (0, import_node_path3.resolve)(__dirname, "..");
-var root = (0, import_node_path3.resolve)(process.env.WJ_DATA || (0, import_node_path3.join)(base2, "data"));
+var base3 = (0, import_node_path3.resolve)(__dirname, "..");
+var root = (0, import_node_path3.resolve)(process.env.WJ_DATA || (0, import_node_path3.join)(base3, "data"));
 var port = Number(process.env.WJ_PORT || 8080);
 var host = pick.address;
 var access = process.env.WJ_PUBLIC_ORIGIN ? new Access(process.env.WJ_PUBLIC_ORIGIN, process.env.WJ_INVITE_HASH || "", Number(process.env.WJ_INVITE_LIMIT || 64)) : void 0;
@@ -9520,9 +9733,9 @@ try {
   throw Error("该存档目录已有联机服务运行");
 }
 if (process.env.WJ_DB && !["sqlite", "postgres"].includes(process.env.WJ_DB)) throw Error("不支持的数据库");
-var db = new Store(process.env.WJ_DB === "postgres" ? localTarget("wanjie", (0, import_node_path3.join)(base2, "dist/pg.cjs")) : (0, import_node_path3.join)(root, "wanjie.sqlite"));
+var db = new Store(process.env.WJ_DB === "postgres" ? localTarget("wanjie", (0, import_node_path3.join)(base3, "dist/pg.cjs")) : (0, import_node_path3.join)(root, "wanjie.sqlite"));
 var hub = new Hub(db);
-var server = network(hub, host, port, (0, import_node_path3.join)(base2, "public"), pick.netmask, access);
+var server = network(hub, host, port, (0, import_node_path3.join)(base3, "public"), pick.netmask, access);
 async function launch() {
   const address = await server.start();
   const channel = (0, import_node_crypto8.randomUUID)(), signal = (0, import_node_path3.join)(root, channel + ".stop");

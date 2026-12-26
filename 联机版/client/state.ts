@@ -7,13 +7,13 @@ import type {Report} from '../shared/protocol.ts'
 import type {RiftInfo} from '../shared/rifts.ts'
 import {career} from '../shared/model.ts'
 import type {HeroCard, Profile,Prefs} from '../shared/model.ts'
-import type {BattleFrame, Packet, Pose, Board, Chat, Society, Notice,Visual,Channel} from '../shared/protocol.ts'
+import type {BattleFrame, Packet, Pose, Board, Chat, Society, Notice,Visual,Channel,Letter,Thread} from '../shared/protocol.ts'
 import type {Listing} from '../shared/trade.ts'
 import {version} from '../shared/protocol.ts'
 import {Reader} from '../shared/wire.ts'
 import {now,fit,load} from './art.ts'
 
-export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'rift'|'exposure'|'pkHistory'|'sets'
+export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'rift'|'exposure'|'pkHistory'|'sets'|'character'|'dress'|'discoveries'|'mailbox'|'report'
 const emptySoc=():Society=>({members:[],friends:[],blocked:[],party:null,inbox:[],deal:null,guilds:[],clan:[]})
 type Question={title:string,body:string,yes:string,accept:()=>void}
 export const typing=runtime.typing,cancelInput=runtime.cancel
@@ -38,6 +38,7 @@ class Session{
  town:Pose[]=[];was:Pose[]=[];location=0; townStamp=0
  fx:(Visual&{born:number})[]=[]
  soc=emptySoc();active=0;targetId=0
+ threads:Thread[]=[];letters:Letter[]=[];older=false;cursors:number[]=[];thread=0;message=0
  chats:Chat[]=[]; channel:Channel='world'; list:Listing[]=[]; board?:Board;logs:Notice[]=[]
  fates:Record<string,RecordEntry>={};walkEvent=-1
  pk:PkHistory[]=[];hunters:number[]=[];huntTimes:number[]=[]
@@ -77,7 +78,7 @@ export function send(t:string,data:Record<string,unknown>={}){
  const ws=s.socket
  if(!ws||ws.readyState!==1)return
  const seq=++s.seq
- const rid=['item','prefs','stall','travel','roam','gather','offering','fate','errand'].includes(t)?Date.now().toString(36)+'_'+seq+'_'+runtime.nonce():undefined
+ const rid=['item','prefs','stall','travel','roam','gather','offering','fate','errand','letter','report'].includes(t)?Date.now().toString(36)+'_'+seq+'_'+runtime.nonce():undefined
  ws.send(JSON.stringify({...data,t,seq,rid}))
 }
 export function item(act:string,d:Record<string,unknown>={}){send('item',{act,...d})}
@@ -115,7 +116,7 @@ export function newCharacter(){
  s.waiting=true;send('create',{name:s.name,job:s.job})
 }
 function clear(){
- s.pk=[];s.reports=[]
+ s.pk=[];s.reports=[];s.threads=[];s.letters=[];s.thread=s.message=0;s.cursors=[];s.older=false
  stop();s.walkEvent=-1;s.p=undefined;s.soc=emptySoc();s.frame=s.previous=undefined;s.town=[];s.was=[];s.fx=[];s.chats=[];s.list=[];s.logs=[];s.board=undefined
  s.name=s.code='';s.fates={};s.channel='world';s.selected=0;s.notes=[];s.waiting=false;s.targetId=0;s.zone=s.hard=0;close()
 }
@@ -159,11 +160,24 @@ function sync(message:Packet){
  case 'people':{
   const deal=s.soc.deal,party=s.party
   s.soc=message.soc
+  if(s.thread&&!s.soc.friends.includes(s.thread)&&s.page==='mailbox'){s.letters=[];s.thread=0;s.cursors=[];s.older=false}
   if(s.soc.deal&&!deal)open('trade')
   if(deal&&!s.soc.deal)close()
   if(!s.frame&&!deal&&!s.soc.deal&&!party&&s.party&&s.party.leader!==s.id)open('trials')
   break
  }
+ case 'threads':{
+  const fresh=message.rows.find(row=>row.other===s.thread&&row.recent>(s.threads.find(a=>a.other===row.other)?.recent||0))
+  s.threads=message.rows
+  if(fresh&&s.page==='mailbox'&&!s.cursors.length)send('mailbox',{other:s.thread,before:0})
+  break
+ }
+ case 'letters':
+  if(s.page==='mailbox'&&s.thread===message.other&&(s.cursors.at(-1)||0)===message.before){
+   s.letters=message.rows;s.older=message.older
+  }
+  break
+ case 'filed':if(s.page==='report'){close();tell('举报已记录，编号 '+message.id)}break
  case 'chat':s.chats.push(message.msg);s.chats=s.chats.slice(-100);break
  case 'market':s.list=message.list;break
  case 'journal':s.logs=message.logs;break

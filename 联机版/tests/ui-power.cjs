@@ -1,0 +1,52 @@
+module.exports=async({a,z,hub,db,wait,until,assert})=>{
+ const x=await a.create('剑修','沈凝川'),y=await z.create('灵医','林问月')
+ const first=hub.online.get(x),second=hub.online.get(y)
+ const key=(id,q=3)=>'g.'+id+'.'+q+'.'+(id%9)+'.0'
+ const base=db.profile(x).counts.power
+ await a.tap('属性');await a.shot('142-人物属性')
+ await a.tap('属性来源');await a.shot('143-属性来源')
+ await a.tap('穿戴装备');await a.tap('装备·武器');await a.point('卸下')
+ await a.tap('关闭')
+ first.setProfile(db.mutate(x,'welcome','场景',p=>{
+  for(const n of [0,3,4,7,12,14,16,18])p.bag[key(n,n===4?4:3)]=1
+  p.locked=[key(7)]
+ }))
+ await a.point('新装备提醒');await a.shot('144-新装备提醒')
+ await a.tap('新装备提醒');await a.shot('145-新装备比较')
+ await a.tap('查看对比');await a.tap('物品·归戈铠');await a.shot('146-包裹战力对比')
+ await a.tap('一键换装');await a.shot('147-整套预览')
+ await a.tap('下页');await a.tap('上页')
+ await a.tap('确认换装');await a.tap('取消')
+ assert.equal(db.profile(x).counts.power,base)
+ first.setProfile(db.mutate(x,'new','更新',p=>{p.gold++}))
+ await a.tap('重新预览');await a.tap('确认换装');await a.tap('确认穿戴')
+ await until(()=>db.profile(x).counts.power>base)
+ const equipped=db.profile(x)
+ assert.equal(equipped.equipped.filter(Boolean).length,7)
+ assert.ok(equipped.bag[key(7)])
+ await a.tap('角色属性');await a.tap('穿戴装备');await a.shot('148-四象穿戴')
+ await a.tap('属性来源');await a.shot('149-四象属性来源')
+ await a.tap('招式与特效');await a.shot('150-词条与套装')
+ await a.tap('关闭');await a.tap('风云榜');await a.tap('战力榜');await a.shot('151-战力榜')
+ await a.tap('关闭')
+ await z.tap('设置');await z.tap('仅看战力提升')
+ await until(()=>db.profile(y).prefs.notify==='up')
+ await z.tap('关闭')
+ second.setProfile(db.mutate(y,'lotus','场景',p=>{
+  for(const n of [3,5,7,15,18])p.bag[key(n)]=1
+ }))
+ await z.tap('新装备提醒');await z.tap('查看对比')
+ await z.tap('一键换装');await z.shot('152-横屏换装');await z.tap('确认换装');await z.tap('确认穿戴')
+ await z.tap('关闭')
+ await z.tap('属性');await z.shot('153-横屏灵医战力');await z.tap('关闭')
+ await z.tap('设置');await z.tap('关闭提醒');await z.tap('关闭')
+ second.setProfile(db.mutate(y,'drop','场景',p=>{p.bag[key(0)]=1}))
+ await wait(350)
+ assert.ok(!(await z.controls()).some(v=>v[0]==='新装备提醒'))
+ await a.p.reload();await a.tap('进 入 万 界');await a.tap('属性')
+ assert.equal(db.profile(x).counts.power,equipped.counts.power)
+ await a.tap('关闭');await a.tap('秘境试炼');await a.tap('进入秘境')
+ await a.tap('属性')
+ assert.ok(!(await a.controls()).some(v=>v[0]==='一键换装'))
+ console.log('PASS independent hero and source panels, real gear pickup, comparison, alert options, combined swap, stale preview, leaderboard, no quick-change in combat, persisted scores')
+}

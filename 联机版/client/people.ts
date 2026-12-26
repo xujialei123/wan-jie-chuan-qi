@@ -1,3 +1,4 @@
+import {mailbox,objection,badge} from './messages.ts'
 import {s,send,person,open,stop,close,ask,tell,edit,tab,typing} from './state.ts'
 import {text,btn,icon,hit,box,bar,tile,overlay,pager,fade,gold,cream,pale,muted,red,jade,light,drawIcon,rule,words,gem,reset,backdrop,plate} from './art.ts'
 import {tabs,lineV,money,stepper,section,scroll,detail,available,costLine,clock,statusLabel} from './common.ts'
@@ -47,6 +48,7 @@ export function resident(m:Member,x:number,y:number,w:number,on:boolean,go:()=>v
 export function people(){
  const soc=s.soc,p=s.party,leader=p?.leader===s.id,may=!p||leader
  overlay('四 海 同 游',close,'当前在线  '+soc.members.filter(v=>v.online).length+' 人')
+ btn(564,55,167,54,'好友私信',()=>mailbox());badge(720,58)
  btn(749,55,167,54,'竞技战报',()=>open('reports'))
  btn(932,55,167,54,'世界聊天',()=>open('chat'))
  lineV(657)
@@ -60,7 +62,7 @@ export function people(){
  if(!m){
   icon(66,345,340,59)
   text(['还没有其他玩家在线','暂未添加好友','暂无其他队员','没有屏蔽任何玩家'][s.tab],345,447,24,gold)
-  if(s.tab===0)words('让同一局域网的朋友用另一台设备打开此游戏，建角后即可相邀。',153,505,403,20,pale,3)
+  if(s.tab===0)words('让朋友进入同一个测试服，在各自电脑建角后即可相邀。',153,505,403,20,pale,3)
  }
  const pts=p?.ids.map(i=>person(i)).filter(v=>v!==undefined)||[]
  section(686,171,493,p?'当前队伍  ·  '+pts.length+' / 4':'组队挑战  ·  最多四人')
@@ -93,8 +95,9 @@ function memberActions(m:Member){
  const isFriend=s.soc.friends.includes(id),blocked=s.soc.blocked.includes(id)
  const ready=m.mode==='town'&&m.online&&!blocked
  const friend=()=>isFriend?ask('解除好友','确定与 '+m.name+' 解除好友关系？','解除',()=>send('contact',{id,act:'remove'})):invite('friend',id)
- text(m.name+'  ·  '+jobs[m.job].name,699,464,23,gold,'left',true,395)
- text(realms[m.rank],1163,464,18,pale,'right')
+ text(m.name+'  ·  '+jobs[m.job].name,699,464,22,gold,'left',true,233)
+ if(isFriend)btn(943,442,109,45,'写私信',()=>mailbox(m.id),'on',18)
+ btn(1062,442,109,45,'举报',()=>objection(m.id),'soft',18)
  if(blocked){
   btn(702,522,461,65,'解除屏蔽',()=>send('contact',{id,act:'remove'}));return
  }
@@ -106,20 +109,21 @@ function memberActions(m:Member){
  if(inTeam&&leader)btn(x,574,w,61,'移出队伍',()=>ask('移出队伍',m.name+' 将离开当前队伍。','移出',()=>party('expel',id)),'danger')
  else if(s.selfGuild?.chief===s.id&&!m.gid)btn(x,574,w,61,'邀请入宗',()=>invite('guild',id),ready?'plain':'dim')
  else btn(x,574,w,61,'宗门名录',()=>open('clan'))
- btn(x+d,574,w,61,'屏蔽',()=>ask('屏蔽玩家','屏蔽 '+m.name+' 的消息与邀请，并解除好友关系。','确认屏蔽',()=>send('contact',{id,act:'block'})),'danger')
+ btn(x+d,574,w,61,'屏蔽玩家',()=>ask('屏蔽玩家','屏蔽 '+m.name+' 的消息与邀请，并解除好友关系。','确认屏蔽',()=>send('contact',{id,act:'block'})),'danger')
  btn(x+d*2,574,w,61,'发起切磋',()=>ask('与 '+m.name+' 切磋','先倒地的一方落败。九十秒后比剩余血量比例。\n'+fairness+'\n提前离场记负，断线有十五秒重连。','递上战书',()=>invite('duel',id)),ready?'hot':'dim')
 }
 const channels:Channel[]=['world','party','guild']
 export function chat(){
  const i=channels.indexOf(s.channel)
  if(s.tab!==i)tab(i)
- overlay('云 笺 传 书',close,'消息仅在本次在线期间保留')
+ overlay('云 笺 传 书',close,'频道消息仅在本次在线期间保留')
+ btn(907,54,191,56,'好友私信',()=>mailbox());badge(1085,57)
  tabs(['世界','队伍','宗门'],84,152,503,56,j=>{
   if(j===1&&!s.party)return tell('请先加入队伍')
   if(j===2&&!s.selfGuild)return tell('请先加入宗门')
   s.channel=channels[j];tab(j)
  })
- const messages=s.chats.filter(v=>v.channel===s.channel).reverse()
+ const messages=s.chats.filter(v=>v.channel===s.channel&&!s.soc.blocked.includes(v.id)).reverse()
  const list=scroll(messages,5,810,156,344)
  if(!messages.length)text('还没有人说话',640,364,27,pale,'center',true)
  list.reverse().forEach((m,j)=>{

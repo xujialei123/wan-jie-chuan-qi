@@ -74,15 +74,16 @@ export function clan(){
  }
 }
 export function ranks(){
- overlay('风 云 榜',close,'本服境界、通关用时、战功与切磋胜场')
+ overlay('风 云 榜',close,'境界、秘境、宗门、切磋与战力')
  btn(907,55,192,55,'刷新榜单',()=>send('view',{tab:'ranks'}))
- tabs(['问道榜','秘境榜','宗门榜','论剑榜'],93,148,1094)
+ tabs(['问道榜','秘境榜','宗门榜','论剑榜','战力榜'],93,148,1094)
  if(!s.board)return
  const entries=[
   s.board.top.map(a=>[a.name,jobs[a.job].name,realms[a.rank],level(a.xp)+' 级']),
   s.board.races.map(a=>[a.name,areas[a.zone].name,difficulty[a.difficulty]+' · '+a.party_size+' 人',clock(a.elapsed/1000)]),
   s.board.guilds.map(a=>[a.name,'宗门',a.n+' 人',a.score+' 分']),
-  s.board.duels.map(a=>[a.name,'论剑台','切磋',a.wins+' 胜'])
+  s.board.duels.map(a=>[a.name,'论剑台','切磋',a.wins+' 胜']),
+  s.board.power.map(a=>[a.name,jobs[a.job].name,realms[a.rank],a.value+' 战力'])
  ][s.tab]
  const rows=scroll(entries,6,468,605,332)
  if(!rows.length)text('虚位以待',640,405,29,gold,'center',true)
