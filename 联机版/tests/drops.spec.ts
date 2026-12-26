@@ -33,4 +33,4 @@ for(const n of [1000,10000])for(let i=0;i<names.length;i++){
  assert.ok(Math.abs(count-n*expected)<=4*Math.sqrt(n*expected*(1-expected)))
  if(n===10000)assert.ok(multi)
 }
-s.close();console.log("PASS drops: personal rights, range, once, manual, batch, auto grade/materials, overweight, mail, 15 x 11000 rolls")
+s.close();console.log("PASS drops: personal rights, range, once, manual, batch, auto grade/materials, overweight, mail, "+names.length+" x 11000 rolls")

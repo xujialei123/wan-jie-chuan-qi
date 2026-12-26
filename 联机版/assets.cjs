@@ -1,5 +1,7 @@
 const fs=require('fs'),path=require('path'),sharp=require('sharp')
 const files={
+ calamities:['calamities',1254],deepfaces:['deepfaces',1400],omens:['omens',1024],
+ brokenflag:['brokenflag',1672],brine:['brine',1672],ferry:['ferry',1672],
  rivals:['rivals',1152],spells:['spells',1254],
  citizens:['citizens',1254],citizenFaces:['citizenFaces',1254],
  faces:['faces',1536],deities:['deities',1536],

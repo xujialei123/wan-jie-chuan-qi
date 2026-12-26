@@ -1,12 +1,13 @@
 import {terrain,standard,type Body,type Pt} from './ground.ts'
 import type {Counts} from './model.ts'
 import type {Mode} from './protocol.ts'
+import {rifts} from './rifts.ts'
 export const cities=['桃溪村','云津城','沧澜港','玉霄城','赤霄关']
 export const scenes=['village','city','port','summit','fort']
 export type Feature=Body&{art:number}
 export type Mine=Pt&{k:string,n:number}
 export type Nest=Pt&{i:number}
-type Province={
+export type Province={
  name:string,scene:string,description:string,danger:number,boss:number,hint:string,service:string,pay:Counts,reward:Counts,
  nests:Nest[],obstacles:Feature[],mines:Mine[],hp:number,damage:number
 }
@@ -53,11 +54,13 @@ export const provinces:Province[]=[
  }
 ]
 const fields=provinces.map(v=>terrain(v.obstacles))
+const riftFields=rifts.map(v=>terrain(v.obstacles,v.bounds))
 const lists=terrain([])
 export const openLand=(mode:Mode)=>mode==='field'||mode==='hunt'
-export function layout(mode:Mode,zone:number){return openLand(mode)?fields[zone]:mode==='duel'?lists:standard}
+export function layout(mode:Mode,zone:number){return mode==='rift'?riftFields[zone]:openLand(mode)?fields[zone]:mode==='duel'?lists:standard}
 export function floorArt(mode:Mode,zone:number){
  if(mode==='war'||mode==='duel')return mode
+ if(mode==='rift')return rifts[zone].scene
  if(openLand(mode))return provinces[zone].scene
  return mode==='trial'&&zone===1?'tide':'map'
 }

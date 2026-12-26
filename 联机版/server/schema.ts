@@ -81,4 +81,10 @@ CREATE TABLE field_kills(
 );
 CREATE INDEX field_wins ON field_kills(winner,created DESC);
 CREATE INDEX field_losses ON field_kills(fallen,created DESC);
+`, `
+CREATE TABLE myth_kills(
+ id TEXT PRIMARY KEY, zone INTEGER NOT NULL, boss INTEGER NOT NULL,
+ honors TEXT NOT NULL, created INTEGER NOT NULL
+);
+CREATE INDEX myth_by_land ON myth_kills(zone,created DESC);
 `]

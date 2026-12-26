@@ -37,7 +37,7 @@ export function flash(f:Visual,k:number){
  else if(r==='meteor'&&k>.285)rune(8,x,y-87,315*Math.min(1,(k-.285)*8),0,.87)
  else if(r==='foxfire')rune(11,x,y-75,72+163*u,0,.87)
  else if(r==='bolt')rune(9,x,y-139,321,0,.72)
- else if(r==='wave')rune(10,x,y,v*2.7,k*2,.68,.59)
+ else if(r==='wave')rune(10,x,y,Math.min(v*2.7,815),k*2,v>400?.35:.68,.59)
  else if(r==='nova')rune(label==='ice'?14:12,x,y-97,341*u,k*.05,.48)
  else if(r==='moon'){
   if(label==='clock')rune(6,x,y-36,v*(1+u),-2*u,.73,.68)

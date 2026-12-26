@@ -70,6 +70,6 @@ export class Citizen{
  }
  pose():Pose{
   return {id:this.id,job:career(this.p),name:this.name,x:Math.round(this.x),y:Math.round(this.y),face:this.face,moving:this.walking,
-   guild:this.guild?.name||'',title:titleOf(this.p),crime:this.p.counts.crime}
+   guild:this.guild?.name||'',title:titleOf(this.p),crime:this.p.counts.crime,aura:this.p.counts.wisp&&this.p.prefs.aura||undefined}
  }
 }

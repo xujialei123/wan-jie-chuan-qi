@@ -11,7 +11,7 @@ const pics=new Map<string,HTMLImageElement>()
 const loads=new Map<string,Promise<void>>()
 const missing=new Set<string>()
 export const loginArt=['bg','main','team','icons','treasure','arts','menu','ascended','faces']
-export const combatArt=['ready','citizens','ascendMotion','map','tide','units','atk','casts','hero','steps','props','deep','atlas','wildprops','guardians','sigils','legacyCast','legacyStep','deities','spells']
+export const combatArt=['ready','citizens','ascendMotion','map','tide','units','atk','casts','hero','steps','props','deep','atlas','wildprops','guardians','sigils','legacyCast','legacyStep','deities','spells','calamities','deepfaces','omens']
 export function load(id:string){
  if(!loads.has(id))loads.set(id,new Promise<void>((complete)=>{
   const im=new Image()
@@ -183,7 +183,7 @@ export function background(key:string){
  image(key,640-factor*640,360-factor*360,1280*factor,720*factor)
 }
 export function drawIcon(i:number,x:number,y:number,r:number,round=true){
- const im=picture(['icons','treasure','arts','sigils','menu'][Math.floor(i/16)]||'icons')
+ const im=picture(['icons','treasure','arts','sigils','menu','omens'][Math.floor(i/16)]||'icons')
  if(!im)return
  const size=im.width/4,j=i%16
  c.save()

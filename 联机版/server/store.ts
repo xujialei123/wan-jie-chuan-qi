@@ -116,14 +116,16 @@ export class Store{
  }
  seen(id:number,op:string){return !!this.get("SELECT 1 FROM journal WHERE owner=? AND op=?",id,op)}
  mutate(id:number,op:string,label:string,fn:(p:Profile)=>unknown){
-  return this.tx(()=>{
+  return this.tx(()=>this.apply(id,op,label,fn))
+ }
+ apply(id:number,op:string,label:string,fn:(p:Profile)=>unknown){
+   check(this.db.isTransaction,'操作需要事务')
    const p=this.profile(id)
    if(!this.seen(id,op)){
     const before=p.gold,result=fn(p)
     this.save(p);this.log(id,op,label,p.gold-before,result??{})
    }
    return p
-  })
  }
  history(id:number){
   return this.all("SELECT label,delta,info,created FROM journal WHERE owner=? AND label NOT IN ('拾取','拾取设置','击败','使用丹药') ORDER BY id DESC LIMIT 40",id).map(x=>({...x,info:JSON.parse(x.info)}))

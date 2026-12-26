@@ -78,11 +78,12 @@ function itemPanel(t:Thing,n:number){
    ask('淬炼 · '+t.name,formatCost(upgradeCost(k))+'\n只淬炼一件，基础属性提升 12%。','确认淬炼',()=>item('upgrade',{k}))
   },!available(k)||t.upgrade>=5?'dim':'plain')
   btn(x,518,164,56,'存入仓库',()=>act('store'));showLock()
-  btn(x,587,164,56,'分解',()=>ask('分解装备',t.name+' ×1\n可得玄铁 ×'+([1,2,4,8][t.q]+t.upgrade),'确认分解',()=>act('salvage')),available(k)?'danger':'dim')
+  btn(x,587,164,56,'分解',()=>ask('分解装备',t.name+' ×1\n可得玄铁 ×'+([1,2,4,8,15][t.q]+t.upgrade),'确认分解',()=>act('salvage')),available(k)?'danger':'dim')
  }else{
   stepper(x,445,w,Math.min(n,999))
   btn(x,518,164,56,'存入仓库',()=>act('store'));showLock()
   if(k==='tonic')btn(x,587,164,56,p.counts.tonic?'已服用':'服用一瓶',()=>item('tonic',{k}),p.counts.tonic||lock?'dim':'hot')
+  else if(k==='lore'||k==='wisp')btn(x,587,164,56,p.counts[k]?'已解锁':k==='lore'?'参悟渡魂诀':'启用流萤',()=>item(k==='lore'?'learn':'glow',{k}),p.counts[k]||lock?'dim':'hot',20)
   else if(k==='pot')text('战斗时按 Q 服用',x+82,615,18,pale)
   else btn(x,587,164,56,'前往器坊',()=>open('forge'))
  }

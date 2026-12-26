@@ -15,6 +15,7 @@ import {bannerPoint} from './arena.ts'
 import {banners} from '../shared/arena.ts'
 import {chooseTarget} from './contest.ts'
 import {nameColor} from '../shared/outlaw.ts'
+import {riteGround} from './rift.ts'
 import {tales} from '../shared/bestiary.ts'
 
 export const boss=(i:number)=>i===7||i>=11
@@ -156,7 +157,7 @@ export function landscape(){
    oy=clamp((p.y+q.y)*.3-399/zoom,0,1080-720/zoom)
   }
  }
- const climate=['field','hunt'].includes(f.mode)?f.zone:f.mode==='war'?4:f.mode==='trial'&&f.zone===1?2:1
+ const climate=f.rite?[4,2,3][f.zone]:['field','hunt'].includes(f.mode)?f.zone:f.mode==='war'?4:f.mode==='trial'&&f.zone===1?2:1
  const rich=s.p!.prefs.fx
  if(rich&&!f.paused){
   const impact=s.fx.find(v=>v.type==='crash'&&now-v.born<.23&&dist(v,p)<620)
@@ -173,6 +174,7 @@ export function landscape(){
  for(const node of f.points)bannerPoint(node,p)
  for(const f of s.frame!.fields)sigil(f,f.r,f.color,t,1)
  for(const a of actors)if(a.cast)telegraph(a.cast)
+ if(f.rite)riteGround(f,p)
  for(const a of actors)shadow(a,p)
  if(f.chest){
   const x=chest.x,y=chest.y*.6

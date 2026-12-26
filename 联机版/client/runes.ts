@@ -30,7 +30,17 @@ export function sigil(a:Pt,r:number,col:string,t=now,phase=0){
 export function telegraph(w:Cast){
  const k=clamp(1-w.t/w.total,0,1),p=w.to,q=w.from,r=w.r,bright=.35+.44*k
  c.save()
- if(w.kind==='line'||w.kind==='rush'){
+ if(w.kind==='ritual'){
+  c.restore();return
+ }
+ if(w.kind==='rays'){
+  for(const a of w.extra||[p]){
+   lineBetween(q,a,'#ffd991dc',2*r+4)
+   lineBetween(q,a,'#8e251abb',2*r)
+   lineBetween(q,a,'#ff5537a6',2*r*(1-k)+1)
+   lineBetween(q,a,'#ffc980a0',2.4)
+  }
+ }else if(w.kind==='line'||w.kind==='rush'){
   lineBetween(q,p,'#fadb98e8',r*2+5)
   lineBetween(q,p,'#9b251feb',r*2)
   lineBetween(q,p,'#f64a28ab',r*2-4)

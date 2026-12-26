@@ -14,10 +14,10 @@ type Stance={aid:number,open:boolean,guard:number,lock:number,rights:Map<number,
 export class Contest extends Wild{
  readonly parties=new Map<number,Stance>()
  private nextTeam=0
- constructor(h:Hub,zone:number,readonly random=chance){
-  super(h,zone,'hunt')
+ constructor(h:Hub,zone:number,readonly random=chance,mode:'hunt'|'rift'='hunt'){
+  super(h,zone,mode)
  }
- get free():boolean{return false}
+ get free():boolean{return this.mode==='rift'}
  enter(id:number){
   const u=this.hub.online.get(id)
   check(u?.link&&!u.deal&&!u.room,'请先结束战斗与交易')

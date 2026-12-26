@@ -141,7 +141,8 @@ function companion(w:Battle,a:Pet,p:Player){
  if((a.life-=dt)<=0||!a.hp){p.companion=undefined;return}
  a.buff-=dt
  const target=w.target(p),d=dist(a,p)
- const t=target&&w.mayStrike(p,target,a)&&d<430&&(target instanceof Mob?target.alerted:true)?target:p
+ const directed=!w.wild||p.commandUntil>w.elapsed
+ const t=directed&&target&&w.mayStrike(p,target,a)&&d<430&&(target instanceof Mob?target.alerted:true)?target:p
  const range=t===p?106:a.i===-3?285:104
  if(dist(a,t)>range||!clear(a,t)){
   const u=seek(a,t)

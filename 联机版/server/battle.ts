@@ -40,8 +40,10 @@ export class Battle{
   if(mode==='trial'){this.spawn();this.countdown=ids.length>1?2.5:0;this.started=ids.length>1}
  }
  get versus(){return this.mode==='duel'||this.mode==='war'}
- get wild(){return this.mode==='field'||this.mode==='hunt'}
- get contested(){return this.mode==='hunt'}
+ get wild(){return this.mode==='field'||this.contested}
+ get contested(){return this.mode==='hunt'||this.mode==='rift'}
+ think(e:Mob){mind(this,e)}
+ credit(_p:Player,_e:Mob,_n:number,_support:boolean){}
  mayLeave(_p:Player){return true}
  mayStrike(p:Player,t:Unit,_pet?:Pet){
   if(p.camp===t.camp||this.players.get(p.id)!==p)return false
@@ -112,11 +114,13 @@ export class Battle{
   if(!p.hp||this.ended||p.offline||this.paused)return
   check(Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=1.01&&Math.abs(y)<=1.01,'方向无效')
   p.move=unit(x,y);p.held=held===true;p.inputAt=this.elapsed
+  if(p.held)p.commandUntil=this.elapsed+12
   if(x||y||held)this.started=true
  }
  press(p:Player,k:number,target?:number){
   int(k,0,6)
   if(!p.hp||this.ended||p.offline||this.paused||this.countdown>0)return
+  if(k!==3&&k!==4)p.commandUntil=this.elapsed+12
   if(k===5){
    const choices=this.opponents(p)
    const u=target===0?undefined:target!=null?choices.find(t=>t.id===target):choices[(choices.indexOf(this.target(p)!)+1)%choices.length]
@@ -126,8 +130,8 @@ export class Battle{
    const t=this.friendsDown(p)
    check(t&&!this.versus,'请靠近倒地的同伴')
    if(!p.saveTime){
-    p.cancel();p.swing=undefined;p.saveTarget=t.id;p.saveTime=1.5
-    this.fx('heal',t,'#a9ffe6',94,1.5)
+    p.cancel();p.swing=undefined;p.saveTarget=t.id;p.saveTime=p.profile.counts.lore?1:1.5
+    this.fx('heal',t,'#a9ffe6',94,p.saveTime)
    }
    return
   }
@@ -144,7 +148,7 @@ export class Battle{
   this.kills++;source.totals.slain++
   for(const p of this.players.values()){
    if(!this.eligible(p,a,source))continue
-   const result=this.board.award(p.id,String(a.id),a,loot(a.i,this.hard),{enemy:a.i,hard:this.hard,world:this.wild})
+   const result=this.board.award(p.id,String(a.id),a,loot(a.i,this.hard,undefined,this.mode==='rift'),{enemy:a.i,hard:this.hard,world:this.wild})
    this.sync(p,result.p)
    this.burst(p,a,result.created)
   }
@@ -156,6 +160,7 @@ export class Battle{
   this.note(a,'已倒地，队友可在身边救援')
  }
  revive(p:Player){
+  p.wounds=0
   p.hp=Math.round(p.max*.55);p.immune=2.3;p.stun=0;p.flash=0;p.revive=0;p.dash=0;p.grace=0;p.past=[]
   this.fx('heal',p,'#adf7ff',155,.75)
  }
@@ -202,7 +207,7 @@ export class Battle{
   }
   this.fields=this.fields.filter(f=>f.time>0)
   this.mobs=this.mobs.filter(e=>e.hp>0)
-  for(const e of this.mobs)mind(this,e)
+  for(const e of this.mobs)this.think(e)
   if(!this.versus&&this.frame%12===0)for(const p of this.players.values()){
    if(!p.hp||p.pickAfter>this.elapsed||p.profile.prefs.pickup!=='auto')continue
    if(this.board.for(p.id).some(d=>dist(d,p)<=118)||this.mode==='trial'&&!this.opened.has(p.id)&&dist(p,chest)<130){
@@ -241,16 +246,25 @@ export class Battle{
   }
   this.ended=true;this.endedAt=Date.now()
  }
- snapshot(p:Player):BattleFrame{
+ private shared?:Pick<BattleFrame,'actors'|'fields'|'totals'>
+ protected common(){
   const actors=[...this.mobs as Unit[]]
   for(const u of this.players.values()){
    actors.push(u);if(u.companion?.hp)actors.push(u.companion)
   }
+  return {actors:actors.map(x=>x.snap()),totals:this.ended?this.sheets:this.totals(),fields:this.fields.map(f=>({...pos(f),r:f.r,color:f.color,time:f.time,camp:f.camp}))}
+ }
+ sendFrames(emit:(p:Player)=>void){
+  this.shared=this.common()
+  try{for(const p of this.players.values())emit(p)}
+  finally{this.shared=undefined}
+ }
+ snapshot(p:Player):BattleFrame{
   return {room:this.id,mode:this.mode,zone:this.zone,hard:this.hard,elapsed:this.elapsed,paused:this.paused,countdown:this.countdown,outcome:this.outcomes.get(p.id)||'',
-   actors:actors.map(x=>x.snap()),cd:[...p.cold],target:this.target(p)?.id||0,fx:[...this.events,...this.privateFx.get(p.id)||[]],
-   fields:this.fields.map(f=>({...pos(f),r:f.r,color:f.color,time:f.time,camp:f.camp})),drops:this.board.for(p.id),
+   ...this.shared||this.common(),cd:[...p.cold],target:this.target(p)?.id||0,fx:[...this.events,...this.privateFx.get(p.id)||[]],
+   drops:this.board.for(p.id).slice(),
    phase:this.phase,kills:this.kills,crashes:this.crashes,next:this.next,chest:this.mode==='trial'&&!this.opened.has(p.id),
-   totals:this.ended?this.sheets:this.totals(),rescue:p.saveTime,remaining:this.remaining,points:this.points,scores:this.scores,reviveCost:0,mayRevive:!!this.friendsDown(p)&&!this.versus,tonic:p.tonic}
+   rescue:p.saveTime,remaining:this.remaining,points:this.points,scores:this.scores,reviveCost:0,mayRevive:!!this.friendsDown(p)&&!this.versus,tonic:p.tonic}
  }
  clearEvents(){this.events=[];this.privateFx.forEach(a=>a.length=0);this.dirty.clear();this.messages=[]}
 }

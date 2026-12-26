@@ -37,7 +37,8 @@ async function client(mobile=false){
   const [x,y]=await point(name)
   if(mobile)await p.touchscreen.tap(x,y)
   else await p.mouse.click(x,y)
-  await wait(92)
+  // Canvas hit regions are rebuilt by the next render. Wait for that paint even on slower drivers.
+  await Promise.all([wait(92),p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(true))))])
  }
  async function type(name,value){
   await tap(name)

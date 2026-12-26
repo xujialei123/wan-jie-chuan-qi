@@ -18,7 +18,8 @@ export function trials(){
   if(p)send('party',{act:'select',zone,hard})
   else{s.zone=zone;s.hard=hard}
  }
- areas.forEach((v,i)=>btn(86+i*337,150,318,59,v.name,()=>choose(i,h),z===i?'on':'plain',24))
+ areas.forEach((v,i)=>btn(86+i*219,150,206,59,v.name,()=>choose(i,h),z===i?'on':'plain',23))
+ btn(524,150,217,59,'自由夺宝',()=>open('rift'),'danger',23)
  c.save()
  box(86,228,655,271,'#0b202e','#d1ab6a');c.clip()
  image(z?'tide':'map',86,208,655,369)

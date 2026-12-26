@@ -1,13 +1,15 @@
 import type {PkHistory} from '../shared/outlaw.ts'
 import type {RecordEntry} from '../shared/fates.ts'
 import type {Report} from '../shared/protocol.ts'
+import type {RiftInfo} from '../shared/rifts.ts'
 import type {HeroCard, Profile,Prefs} from '../shared/model.ts'
 import type {BattleFrame, Packet, Pose, Board, Chat, Society, Notice,Visual,Channel} from '../shared/protocol.ts'
 import type {Listing} from '../shared/trade.ts'
 import {version} from '../shared/protocol.ts'
+import {Reader} from '../shared/wire.ts'
 import {now,fit,combatArt,load} from './art.ts'
 
-export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'exposure'|'pkHistory'
+export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'rift'|'exposure'|'pkHistory'
 const emptySoc=():Society=>({members:[],friends:[],blocked:[],party:null,inbox:[],deal:null,guilds:[],clan:[]})
 type Question={title:string,body:string,yes:string,accept:()=>void}
 const entry=document.getElementById('entry')!, field=document.getElementById('field') as HTMLInputElement
@@ -48,6 +50,7 @@ class Session{
  fates:Record<string,RecordEntry>={};walkEvent=-1
  pk:PkHistory[]=[];hunters:number[]=[];huntTimes:number[]=[]
  reports:Report[]=[]
+ lands:RiftInfo[]=[];landRefresh=0
  goTo=-1;canAsk=false;asked='';reply='';turn=0;live=false;pendingAt=0
  population:number[]=[];deadlines:number[]=[];offsetTime=0
  code=''; codeEnd=0
@@ -96,6 +99,7 @@ export function open(page:Page='',i=0){
  stop();s.page=page;tab(i);s.alert=undefined;cancelInput()
  if(page==='fates')send('view',{tab:'fates'})
  if(page==='pkHistory')send('pkHistory')
+ if(page==='rift'){s.landRefresh=now;send('riftInfo')}
  if(page==='map'||page==='hunt')send('view',{tab:'atlas'})
  if(page==='reports')send('view',{tab:'reports'})
  if(page==='clan')send('view',{tab:'people'})
@@ -163,6 +167,7 @@ function sync(message:Packet){
  }break
  case 'inviteCode':s.code=message.value;s.codeEnd=now+120;break
  case 'pkHistory':s.pk=message.records;break
+ case 'riftInfo':s.lands=message.lands;s.offsetTime=message.ts-Date.now();break
  case 'atlas':s.hunters=message.hunters;s.huntTimes=message.huntTimes;s.population=message.population;s.deadlines=message.deadlines;s.offsetTime=message.ts-Date.now();break
  case 'fates':s.fates=message.records;break
  case 'toast':s.waiting=false;tell(message.text,!!message.bad);break
@@ -186,7 +191,8 @@ function sync(message:Packet){
 export function connect(){
  const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/game')
  s.socket=ws;s.seq=0
- ws.onmessage=e=>{if(s.socket===ws)sync(JSON.parse(e.data))}
+ const reader=new Reader()
+ ws.onmessage=e=>{if(s.socket===ws)sync(reader.decode(e.data))}
  ws.onclose=()=>{
   if(s.socket!==ws)return
   s.connected=false;s.hello=false;s.active=s.id||s.active;clear()

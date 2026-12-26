@@ -24,6 +24,7 @@ import {reports} from './arena.ts'
 import {bestiary} from './bestiary.ts'
 import {notebook,talk} from './residents.ts'
 import {hunt,pkHistory,exposure} from './contest.ts'
+import {riftMenu} from './rift.ts'
 function scene(){
  if(!s.p)entrance()
  else if(s.frame){landscape();hud()}
@@ -53,6 +54,7 @@ function scene(){
  if(s.p&&s.page==='hunt')hunt()
  if(s.p&&s.page==='pkHistory')pkHistory()
  if(s.p&&s.page==='exposure')exposure()
+ if(s.p&&s.page==='rift')riftMenu()
  if(!s.hello||s.mismatch||ready()!==loginArt.length||failed())loading()
  if(s.p)pending()
  if(s.alert)confirmation()

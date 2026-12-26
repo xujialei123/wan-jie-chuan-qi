@@ -21,7 +21,7 @@ export function preferences(p:Profile,v:Partial<Prefs>){
  for(const [k,n] of Object.entries(v)){
   check(Object.hasOwn(defaults,k),'选项不存在')
   if(k==='pickup')check(['manual','batch','auto'].includes(String(n))&&typeof n==='string','无效的拾取方式')
-  else if(k==='quality')int(n,0,3)
+  else if(k==='quality')int(n,0,4)
   else if(k==='volume'||k==='musicVolume')int(n,0,100)
   else check(typeof n==='boolean','该选项需要开关')
  }
@@ -29,7 +29,7 @@ export function preferences(p:Profile,v:Partial<Prefs>){
 }
 export const actions={
  equip:'穿戴',unequip:'卸下',lock:'物品锁',store:'存入仓库',withdraw:'取回物品',receive:'领取驿件',receiveAll:'批量取件',
- buy:'商店购买',sell:'出售',salvage:'分解',craft:'合成',upgrade:'淬炼',expand:'扩容',claim:'完成任务',skill:'研习',advance:'突破',root:'选择灵根',form:'切换传承',prefs:'拾取设置',tonic:'使用清心露'
+ buy:'商店购买',sell:'出售',salvage:'分解',craft:'合成',upgrade:'淬炼',expand:'扩容',claim:'完成任务',skill:'研习',advance:'突破',root:'选择灵根',form:'切换传承',prefs:'拾取设置',tonic:'使用清心露',learn:'参悟传承',glow:'解锁流萤'
 }
 export type Action=keyof typeof actions
 export type Data=Record<string,any>
@@ -84,7 +84,7 @@ export function change(s:Store,id:number,op:string,a:Action,d:Data){
    }
    case 'salvage':{
     check(t.gear,'只能分解装备')
-    take(p,k,n);reward(p,{ore:n*([1,2,4,8][t.q]+t.upgrade)})
+    take(p,k,n);reward(p,{ore:n*([1,2,4,8,15][t.q]+t.upgrade)})
     break
    }
    case 'craft':{
@@ -132,6 +132,13 @@ export function change(s:Store,id:number,op:string,a:Action,d:Data){
     if(i>=4)p.counts['class'+i]=1
     p.counts.form=i===p.job?0:i
     return {职业:jobs[i].name}
+   }
+   case 'learn':case 'glow':{
+    const code=a==='learn'?'lore':'wisp'
+    check(k===code&&!p.counts[code],'已解锁或道具不符')
+    take(p,code,1);p.counts[code]=1
+    if(code==='wisp')p.prefs.aura=true
+    return {物品:t.name}
    }
    case 'tonic':{
     check(!p.counts.tonic,'已服用清心露，出战时生效')

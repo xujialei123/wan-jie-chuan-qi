@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import {WebSocket} from 'ws'
+import {Reader} from '../shared/wire.ts'
 import {Store} from '../server/store.ts'
 import {Hub} from '../server/hub.ts'
 import {network} from '../server/net.ts'
@@ -15,7 +16,8 @@ async function test(){
   assert.equal(res.status,200);assert.ok(cookie.length>45)
   const ws=new WebSocket(base.replace('http','ws')+'/game',{headers:{cookie,origin:base}})
   const feed:Record<string,any>={}
-  ws.on('message',b=>{const d=JSON.parse(b.toString());feed[d.t]=d})
+  const reader=new Reader()
+  ws.on('message',b=>{const d=reader.decode(b.toString());feed[d.t]=d})
   const send=(t:string,d:Data={})=>ws.send(JSON.stringify({seq:++n,t,rid:'call-0000-'+n,...d}))
   async function until(fn:()=>boolean){
    for(let i=0;i<200;i++){if(fn())return;await wait(15)}

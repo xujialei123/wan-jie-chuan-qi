@@ -2,8 +2,8 @@ import { item,stats,slots,traits,quality,type Gear } from "./loot.ts"
 
 export type Counts=Record<string,number>
 export type Area="bag"|"bank"|"mail"
-export type Prefs={pickup:"manual"|"batch"|"auto",quality:number,materials:boolean,fx:boolean,volume:number,labels:boolean,hd:boolean,music:boolean,musicVolume:number,ambience:boolean}
-export const defaults:Prefs={pickup:"batch",quality:0,materials:true,fx:true,volume:60,labels:true,hd:true,music:true,musicVolume:48,ambience:true}
+export type Prefs={pickup:"manual"|"batch"|"auto",quality:number,materials:boolean,fx:boolean,volume:number,labels:boolean,hd:boolean,music:boolean,musicVolume:number,ambience:boolean,aura:boolean}
+export const defaults:Prefs={pickup:"batch",quality:0,materials:true,fx:true,volume:60,labels:true,hd:true,music:true,musicVolume:48,ambience:true,aura:true}
 export type HeroCard={id:number,name:string,job:number,xp:number,rank:number}
 export type Profile=HeroCard&{
  gold:number,stretch:number,bag:Counts,bank:Counts,mail:Counts,equipped:(string|null)[],prefs:Prefs,counts:Counts,revision:number,
@@ -37,6 +37,11 @@ const basic:Record<string,[string,number,number,number,number,number,string,stri
  scale:["逆鳞",21,2,2,99,25,"材料","蛟龙逆鳞，可用于高阶锻造与突破"],
  seal:["天书残页",22,1,1,99,8,"材料","修习招式或提升境界"],
  jade:["灵石",16,1,0,99999999,0,"通货","自动计入钱包，不占格子和负重"],
+ tooth:["炉齿",80,3,2,99,36,"材料","饕餮吞下的第一块青铜。用于炼制归戈铠。"],
+ venom:["蛇髓",81,3,2,99,36,"材料","相柳留下的凝露。用于炼制泽鳞履。"],
+ wick:["幽灯芯",82,3,2,99,45,"材料","倒渡津长明不灭的灯芯。用于炼制渡夜符。"],
+ lore:["渡魂古卷",83,4,1,20,115,"传承","参悟后学会渡魂诀，扶起队友用时从 1.5 秒缩短至 1 秒。重复获得可交易。"],
+ wisp:["流萤珠",84,4,1,20,85,"外观","启用后获得永久流萤环绕外观，在画面设置中可开关。没有战斗加成。"],
 }
 const cache=new Map<string,Thing>()
 export const gkey=(id:number,q=0,affix=-1,upgrade=0,bound=false)=>[bound?'b':'g',id,q,affix,upgrade].join('.')
@@ -48,14 +53,14 @@ export function describe(k:string):Thing{
   const t={key:k,name,icon,q,weight,limit,sell,kind,detail,bound:false,upgrade:0};cache.set(k,t);return t
  }
  const a=k.split('.'),[id,q,affix,up]=a.slice(1).map(Number),bound=a[0]==='b'
- check(a.length===5&&k===gkey(int(id,0,19),int(q,0,3),int(affix,-1,8),int(up,0,5),bound),"没有这种物品")
+ check(a.length===5&&k===gkey(int(id,0,19),int(q,0,4),int(affix,-1,8),int(up,0,5),bound),"没有这种物品")
  const g=item(q,id,affix)
  for(const key of Object.keys(g.stat) as (keyof Gear['stat'])[]){
   const value=g.stat[key]!*(1+up*.12)
   g.stat[key]=Math.round(value*(key==='max'?1:10))/(key==='max'?1:10)
  }
  const t={key:k,name:g.name+(up?' +'+up:''),icon:g.slot,q,weight:[45,20,62,8,13,5,11,19,3,18][g.slot],limit:10,
- gear:g,upgrade:up,bound,kind:slots[g.slot],detail:affix<0?quality[q]:traits[affix],sell:bound?0:[6,19,57,168][q]+up*4}
+ gear:g,upgrade:up,bound,kind:slots[g.slot],detail:affix<0?quality[q]:traits[affix],sell:bound?0:[6,19,57,168,315][q]+up*4}
  cache.set(k,t);return t
 }
 export function amount(c:Counts,k:string){return Object.hasOwn(c,k)?c[k]:0}

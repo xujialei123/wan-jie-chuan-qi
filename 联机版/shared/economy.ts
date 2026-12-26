@@ -47,7 +47,10 @@ export const recipes:Recipe[]=[
  {name:'鳞光白虹衣',output:gkey(5,2,5),n:1,cost:{ore:8,scale:2,jade:110}},
  {name:'龙吟引雷印',output:gkey(19,3,7),n:1,cost:{ore:20,scale:5,feather:4,jade:340}},
  {name:'龙血饮血戒',output:gkey(11,3,6),n:1,cost:{ore:18,scale:4,feather:5,jade:320}},
- {name:'凤舞净世莲',output:gkey(18,3,2),n:1,cost:{herb:50,scale:4,feather:5,jade:300}}
+ {name:'凤舞净世莲',output:gkey(18,3,2),n:1,cost:{herb:50,scale:4,feather:5,jade:300}},
+ {name:'百炼归戈铠',output:gkey(4,4,5),n:1,cost:{tooth:10,ore:28,feather:5,jade:580}},
+ {name:'碧海泽鳞履',output:gkey(14,4,6),n:1,cost:{venom:10,ore:25,scale:5,jade:580}},
+ {name:'幽河渡夜符',output:gkey(16,4,2),n:1,cost:{wick:9,ore:30,seal:15,jade:680}}
 ]
 export function upgradeCost(k:string){
  const t=describe(k),n=t.upgrade+1

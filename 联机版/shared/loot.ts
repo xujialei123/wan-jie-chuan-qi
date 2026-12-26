@@ -5,8 +5,9 @@ export function rng(seed: number) {
 export const slots = "武器 头冠 衣甲 项链 手镯 戒指 腰带 靴子 护符 法宝".split(
   " ",
 );
-export const quality = ["凡品", "中级", "高级", "极品"];
-export const colors = ["#eee5d3", "#83daff", "#e79cff", "#ffcc5d"];
+export const quality = ["凡品", "中级", "高级", "极品", "神话"];
+export const colors = ["#eee5d3", "#83daff", "#e79cff", "#ffcc5d", "#ff7179"];
+export const mythNames="烬天戈 镇渊刃 晦明冠 望舒簪 归戈铠 拢月衣 照骨珠 雁回链 逐日镯 听潮环 破军戒 定魂戒 天枢带 衡天带 泽鳞履 越川靴 渡夜符 摄星符 碧落莲 司命印".split(" ")
 export const labels = {
   atk: "攻击",
   def: "防御",
@@ -67,8 +68,8 @@ export function item(q: number, id: number, affix = -1) {
     stat: Partial<Stats> = {};
   const v = id % 2 ? b[3] : b[1];
   for (const k of Object.keys(v) as Key[])
-    stat[k] = Math.round(v[k]! * [0.5, 1, 1.3, 1.6][q] * 10) / 10;
-  return { slot, q, id, stat, name: id % 2 ? b[2] : b[0], affix };
+    stat[k] = Math.round(v[k]! * [0.5, 1, 1.3, 1.6, 1.86][q] * 10) / 10;
+  return { slot, q, id, stat, name: q===4?mythNames[id]:id % 2 ? b[2] : b[0], affix };
 }
 export type Gear = ReturnType<typeof item>;
 export function stats(job: number, gear: (Gear | null)[]) {
@@ -113,6 +114,7 @@ export const names = [
   "青丘灵狐",
   "穷奇",
   "赤螯兵","鲛歌使","驮阙龟","远古蛟龙","九尾天狐","玄甲魔将","霜麒麟",
+  "饕餮","相柳","幽冥鬼王",
 ];
 export const pools = [
   [80, 30, 18, 6, 0, 0.1],
@@ -125,9 +127,17 @@ export const pools = [
   [100, 100, 0, 100, 100, 8],
   [88,40,15,12,0,.2],[80,40,13,13,0,.2],[100,100,0,45,24,1.8],
   [100,100,0,100,100,12],[100,100,0,100,100,11],[100,100,0,100,100,15],[100,100,0,100,100,14],
+  [100,100,0,100,100,14],[100,100,0,100,100,15],[100,100,0,100,100,18],
 ];
-export function roll(i: number, rand: () => number) {
-  const draws = pools[i].map((p) => rand() * 100 < p),
+export const riskRates=[1,1,1.25,1.5,1.5,2]
+export const ancients:Record<number,{resource:string,id:number,myth:number,lore:number,wisp:number}>={
+ 15:{resource:'tooth',id:4,myth:4,lore:0,wisp:0},
+ 16:{resource:'venom',id:14,myth:5,lore:0,wisp:0},
+ 17:{resource:'wick',id:16,myth:8,lore:9,wisp:6}
+}
+export const richPools=pools.map(row=>row.map((v,i)=>Math.min(100,v*riskRates[i])))
+export function roll(i: number, rand: () => number,free=false) {
+  const draws = (free?richPools:pools)[i].map((p) => rand() * 100 < p),
     gear: Gear[] = [];
   draws.slice(2).forEach((hit, q) => {
     if (hit)

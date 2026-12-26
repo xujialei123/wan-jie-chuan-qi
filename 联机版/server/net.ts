@@ -5,6 +5,7 @@ import {WebSocketServer, WebSocket} from 'ws'
 import type {Hub} from './hub.ts'
 import {RuleError} from '../shared/model.ts'
 import {version} from '../shared/protocol.ts'
+import {Writer} from '../shared/wire.ts'
 import {isIPv4} from 'node:net'
 function identity(req:IncomingMessage){
  return req.headers.cookie?.match(/(?:^|;\s*)wj_device=([0-9a-zA-Z_-]{43})(?:;|$)/)?.[1]||''
@@ -72,11 +73,12 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
   const key=identity(req),aid=hub.db.device(key)
   if(!aid){socket.destroy();return}
   wss.handleUpgrade(req,socket,head,ws=>{
+   const writer=new Writer()
    const l=hub.open(aid,key,data=>{
     if(ws.readyState!==WebSocket.OPEN)return
     if(ws.bufferedAmount>1024*1024){ws.close(1013,'slow');return}
     if(ws.bufferedAmount>131072&&(data.t==='frame'||data.t==='town'))return
-    ws.send(JSON.stringify(data))
+    ws.send(writer.encode(data))
    })
    let pong=Date.now(),bad=0
    const ping=setInterval(()=>{
@@ -97,17 +99,24 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
    ws.on('close',()=>{clearInterval(ping);hub.close(l)})
   })
  })
- let logic:NodeJS.Timeout,frames:NodeJS.Timeout,town:NodeJS.Timeout
+ let logic:NodeJS.Timeout,town:NodeJS.Timeout
  const start=()=>new Promise<string>((resolve,reject)=>{
   app.once('error',reject);app.listen(port,host,()=>{
    const address=app.address()
    if(address&&typeof address!=='string')authority=host+':'+address.port
-   logic=setInterval(()=>hub.pump(),1000/60);frames=setInterval(()=>hub.frames(),50);town=setInterval(()=>hub.town(),85)
+   // Keep the 20 Hz send clock independent of Windows timer rounding, and never burst after a stall.
+   let next=performance.now()+50
+   logic=setInterval(()=>{
+    hub.pump()
+    const now=performance.now()
+    if(now>=next){next+=50;if(next<=now)next=now+50;hub.frames()}
+   },1000/60)
+   town=setInterval(()=>hub.town(),85)
    resolve('http://'+authority)
   })
  })
  const close=()=>new Promise<void>(resolve=>{
-  clearInterval(logic);clearInterval(frames);clearInterval(town)
+  clearInterval(logic);clearInterval(town)
   for(const w of wss.clients)w.terminate()
   wss.close(()=>{app.close(()=>resolve());app.closeAllConnections()})
  })

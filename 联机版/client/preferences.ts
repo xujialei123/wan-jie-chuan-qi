@@ -14,7 +14,7 @@ function pickup(p:Prefs){
  text(how[i],257,320,21,pale,'left',false,860)
  rule(110,362,1055)
  text('自动收取',94,433,25,gold,'left',true)
- quality.forEach((n,j)=>btn(258+j*163,403,147,59,n+'起',()=>pref({quality:j}),p.quality===j?'on':'plain'))
+ quality.forEach((n,j)=>btn(241+j*137,403,126,59,n+'起',()=>pref({quality:j}),p.quality===j?'on':'plain'))
  btn(943,403,215,59,p.materials?'材料  开':'材料  关',()=>pref({materials:!p.materials}),p.materials?'on':'plain')
  text('只影响自动拾取，灵石始终自动收入。手选和一键没有品质限制。',258,499,20,pale,'left')
  text('掉落标签',94,581,25,gold,'left',true)
@@ -43,6 +43,7 @@ function qualitySettings(p:Prefs){
  }
  slider('volume','总音量',479)
  slider('musicVolume','音乐音量',576)
+ if(s.p!.counts.wisp)btn(95,611,218,49,p.aura?'流萤外观  开':'流萤外观  关',()=>pref({aura:!p.aura}),p.aura?'on':'plain',20)
  text('声音设置随角色保存，切到后台会暂停播放。',640,642,18,pale)
 }
 const guidance=[
@@ -82,7 +83,7 @@ export function backHome(){
  if(f.danger?.lock&&s.hero?.hp)return tell('仍在交战，'+f.danger.lock+' 秒后可回城')
  if(f.danger)return ask('撤出争夺区','返回安全区，战斗状态结束。\n未拾取的个人战利品由驿站代收。','确认撤出',()=>send('home'))
  if(f.mode==='war'||f.mode==='duel')return ask('退出竞技','主动撤离按负场记录，无法再次加入本局。\n不会扣除装备或灵石。','确认撤离',()=>send('home'))
- const line=f.mode==='trial'?'本次挑战不计通关。':['field','hunt'].includes(f.mode)?'离开野外，返回出发地。':'提前离场将计为退出战斗。'
+ const line=f.mode==='trial'?'本次挑战不计通关。':['field','hunt','rift'].includes(f.mode)?'离开野外，返回出发地。':'提前离场将计为退出战斗。'
  ask('返回城镇',line+'\n留在地上的个人掉落由驿站代收。','返回城镇',()=>send('home'))
 }
 export function settings(){

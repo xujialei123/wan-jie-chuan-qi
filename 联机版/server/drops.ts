@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { dist,standard,unit,type Pt } from '../shared/ground.ts'
-import { roll,names } from '../shared/loot.ts'
+import { roll,names,ancients } from '../shared/loot.ts'
 import { add,check,counted,describe,fit,gkey,grant,type Profile } from '../shared/model.ts'
 import { resetDay } from '../shared/economy.ts'
 import type { Store } from './store.ts'
@@ -9,9 +9,9 @@ export const chance=()=>randomInt(0x1000000)/0x1000000
 export type Drop=Pt&{uid:string,sku:string,qty:number}
 export type Prize={sku:string,qty:number}
 export type Grade='regular'|'elite'|'boss'
-export const grade=(i:number):Grade=>[7,11,12,13,14].includes(i)?'boss':[5,6,10].includes(i)?'elite':'regular'
-export function loot(i:number,hard:number,random=chance){
- const g=grade(i),prizes:Prize[]=[],d=roll(i,random)
+export const grade=(i:number):Grade=>[7,11,12,13,14,15,16,17].includes(i)?'boss':[5,6,10].includes(i)?'elite':'regular'
+export function loot(i:number,hard:number,random=chance,free=false){
+ const g=grade(i),prizes:Prize[]=[],d=roll(i,random,free)
  if(d.gold)prizes.push({sku:"jade",qty:d.gold*(1+hard)})
  if(d.mat)prizes.push({sku:[0,2,4,9].includes(i)?'herb':'ore',qty:(g==='boss'?4:g==='elite'?2:1)+hard})
  for(const a of d.gear)prizes.push({sku:gkey(a.id,a.q,a.affix),qty:1})
@@ -20,6 +20,17 @@ export function loot(i:number,hard:number,random=chance){
    prizes.push({sku:'seal',qty:2+hard})
    if(hard>0&&random()<[0,.25,.58][hard])prizes.push({sku:gkey(Math.floor(random()*20),random()<.16*hard?3:2,Math.floor(random()*9)),qty:1})
  }else if(g==='elite'&&random()<.6)prizes.push({sku:'seal',qty:1})
+ if(free){
+  if(g==='boss'){
+   const rare=ancients[i]
+   if(rare){
+    prizes.push({sku:rare.resource,qty:1})
+    if(random()*100<rare.myth)prizes.push({sku:gkey(rare.id,4,Math.floor(random()*9)),qty:1})
+    if(random()*100<rare.lore)prizes.push({sku:'lore',qty:1})
+    if(random()*100<rare.wisp)prizes.push({sku:'wisp',qty:1})
+   }
+  }
+ }
  return prizes
 }
 export class DropBoard{
@@ -27,9 +38,14 @@ export class DropBoard{
  constructor(readonly s:Store,readonly room:string,readonly ground=standard){}
  for(id:number){return this.piles.get(id)||[]}
  award(owner:number,nonce:string,center:Pt,prizes:Prize[],meta:{enemy?:number,hard?:number,world?:boolean,chest?:boolean}={}){
+  const result=this.s.tx(()=>this.prepare(owner,nonce,center,prizes,meta))
+  this.attach(owner,result.created)
+  return result
+ }
+ prepare(owner:number,nonce:string,center:Pt,prizes:Prize[],meta:{enemy?:number,hard?:number,world?:boolean,chest?:boolean}={}){
   const op='drop:'+this.room+':'+nonce
   const created:Drop[]=[]
-  const p=this.s.mutate(owner,op,meta.chest?'开启宝匣':'击败',p=>{
+  const p=this.s.apply(owner,op,meta.chest?'开启宝匣':'击败',p=>{
    resetDay(p)
    const {enemy,hard,world}=meta
    if(enemy!==undefined){
@@ -50,7 +66,6 @@ export class DropBoard{
    }
    return {来源:enemy===undefined?'宝匣':names[enemy],掉落:prizes}
   })
-  this.attach(owner,created)
   return {p,created}
  }
  attach(owner:number,created:Drop[]){

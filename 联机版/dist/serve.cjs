@@ -3875,8 +3875,9 @@ var import_websocket_server = __toESM(require_websocket_server(), 1);
 var slots = "武器 头冠 衣甲 项链 手镯 戒指 腰带 靴子 护符 法宝".split(
   " "
 );
-var quality = ["凡品", "中级", "高级", "极品"];
-var colors = ["#eee5d3", "#83daff", "#e79cff", "#ffcc5d"];
+var quality = ["凡品", "中级", "高级", "极品", "神话"];
+var colors = ["#eee5d3", "#83daff", "#e79cff", "#ffcc5d", "#ff7179"];
+var mythNames = "烬天戈 镇渊刃 晦明冠 望舒簪 归戈铠 拢月衣 照骨珠 雁回链 逐日镯 听潮环 破军戒 定魂戒 天枢带 衡天带 泽鳞履 越川靴 渡夜符 摄星符 碧落莲 司命印".split(" ");
 var zero = {
   atk: 0,
   def: 0,
@@ -3908,8 +3909,8 @@ function item(q, id, affix = -1) {
   const slot = Math.floor(id / 2), b = bases[slot], stat = {};
   const v = id % 2 ? b[3] : b[1];
   for (const k of Object.keys(v))
-    stat[k] = Math.round(v[k] * [0.5, 1, 1.3, 1.6][q] * 10) / 10;
-  return { slot, q, id, stat, name: id % 2 ? b[2] : b[0], affix };
+    stat[k] = Math.round(v[k] * [0.5, 1, 1.3, 1.6, 1.86][q] * 10) / 10;
+  return { slot, q, id, stat, name: q === 4 ? mythNames[id] : id % 2 ? b[2] : b[0], affix };
 }
 function stats(job, gear2) {
   let s = {
@@ -3947,7 +3948,10 @@ var names = [
   "远古蛟龙",
   "九尾天狐",
   "玄甲魔将",
-  "霜麒麟"
+  "霜麒麟",
+  "饕餮",
+  "相柳",
+  "幽冥鬼王"
 ];
 var pools = [
   [80, 30, 18, 6, 0, 0.1],
@@ -3964,10 +3968,20 @@ var pools = [
   [100, 100, 0, 100, 100, 12],
   [100, 100, 0, 100, 100, 11],
   [100, 100, 0, 100, 100, 15],
-  [100, 100, 0, 100, 100, 14]
+  [100, 100, 0, 100, 100, 14],
+  [100, 100, 0, 100, 100, 14],
+  [100, 100, 0, 100, 100, 15],
+  [100, 100, 0, 100, 100, 18]
 ];
-function roll(i, rand) {
-  const draws = pools[i].map((p) => rand() * 100 < p), gear2 = [];
+var riskRates = [1, 1, 1.25, 1.5, 1.5, 2];
+var ancients = {
+  15: { resource: "tooth", id: 4, myth: 4, lore: 0, wisp: 0 },
+  16: { resource: "venom", id: 14, myth: 5, lore: 0, wisp: 0 },
+  17: { resource: "wick", id: 16, myth: 8, lore: 9, wisp: 6 }
+};
+var richPools = pools.map((row) => row.map((v, i) => Math.min(100, v * riskRates[i])));
+function roll(i, rand, free = false) {
+  const draws = (free ? richPools : pools)[i].map((p) => rand() * 100 < p), gear2 = [];
   draws.slice(2).forEach((hit, q) => {
     if (hit)
       gear2.push(
@@ -3986,7 +4000,7 @@ function extra(s, max, resist) {
 }
 
 // shared/model.ts
-var defaults = { pickup: "batch", quality: 0, materials: true, fx: true, volume: 60, labels: true, hd: true, music: true, musicVolume: 48, ambience: true };
+var defaults = { pickup: "batch", quality: 0, materials: true, fx: true, volume: 60, labels: true, hd: true, music: true, musicVolume: 48, ambience: true, aura: true };
 var RuleError = class extends Error {
 };
 function check(value, reason) {
@@ -4019,7 +4033,12 @@ var basic = {
   herb: ["月白草", 19, 0, 1, 99, 1, "材料", "药铺采买或野外拾取，可炼丹"],
   scale: ["逆鳞", 21, 2, 2, 99, 25, "材料", "蛟龙逆鳞，可用于高阶锻造与突破"],
   seal: ["天书残页", 22, 1, 1, 99, 8, "材料", "修习招式或提升境界"],
-  jade: ["灵石", 16, 1, 0, 99999999, 0, "通货", "自动计入钱包，不占格子和负重"]
+  jade: ["灵石", 16, 1, 0, 99999999, 0, "通货", "自动计入钱包，不占格子和负重"],
+  tooth: ["炉齿", 80, 3, 2, 99, 36, "材料", "饕餮吞下的第一块青铜。用于炼制归戈铠。"],
+  venom: ["蛇髓", 81, 3, 2, 99, 36, "材料", "相柳留下的凝露。用于炼制泽鳞履。"],
+  wick: ["幽灯芯", 82, 3, 2, 99, 45, "材料", "倒渡津长明不灭的灯芯。用于炼制渡夜符。"],
+  lore: ["渡魂古卷", 83, 4, 1, 20, 115, "传承", "参悟后学会渡魂诀，扶起队友用时从 1.5 秒缩短至 1 秒。重复获得可交易。"],
+  wisp: ["流萤珠", 84, 4, 1, 20, 85, "外观", "启用后获得永久流萤环绕外观，在画面设置中可开关。没有战斗加成。"]
 };
 var cache = /* @__PURE__ */ new Map();
 var gkey = (id, q = 0, affix = -1, upgrade = 0, bound = false) => [bound ? "b" : "g", id, q, affix, upgrade].join(".");
@@ -4034,7 +4053,7 @@ function describe(k) {
     return t2;
   }
   const a = k.split("."), [id, q, affix, up] = a.slice(1).map(Number), bound = a[0] === "b";
-  check(a.length === 5 && k === gkey(int(id, 0, 19), int(q, 0, 3), int(affix, -1, 8), int(up, 0, 5), bound), "没有这种物品");
+  check(a.length === 5 && k === gkey(int(id, 0, 19), int(q, 0, 4), int(affix, -1, 8), int(up, 0, 5), bound), "没有这种物品");
   const g = item(q, id, affix);
   for (const key of Object.keys(g.stat)) {
     const value = g.stat[key] * (1 + up * 0.12);
@@ -4052,7 +4071,7 @@ function describe(k) {
     bound,
     kind: slots[g.slot],
     detail: affix < 0 ? quality[q] : traits[affix],
-    sell: bound ? 0 : [6, 19, 57, 168][q] + up * 4
+    sell: bound ? 0 : [6, 19, 57, 168, 315][q] + up * 4
   };
   cache.set(k, t);
   return t;
@@ -4127,7 +4146,49 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.9.0";
+var version = "0.10.0";
+
+// shared/wire.ts
+var actors = ["name", "job", "i", "camp", "x", "y", "face", "moving", "hp", "max", "r", "shield", "flash", "stun", "pose", "air", "cast", "dash", "immune", "wind", "charge", "breakTime", "skill", "revive", "ward", "owner", "offline", "slow", "guild", "mark", "crime", "open", "safe", "aura"];
+var sheets = ["name", "job", "camp", "damage", "healed", "absorbed", "rescues", "dodges", "slain", "downs"];
+function pack2(rows, keys, before) {
+  if (!before.length) return rows;
+  const known = new Map(before.map((row) => [row.id, row]));
+  return rows.map((row) => {
+    const last = known.get(row.id);
+    if (!last) return row;
+    let values;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (row[k] === last[k]) continue;
+      if (!values) values = [row.id];
+      values.push(i, row[k] ?? null);
+    }
+    return values || row.id;
+  });
+}
+var precise = (n) => Math.round(n * 10) / 10;
+function visual(v) {
+  const a = [v.type, precise(v.x), precise(v.y), v.color, v.r, v.time, v.label];
+  if (v.end.x !== v.x || v.end.y !== v.y) a.push(precise(v.end.x), precise(v.end.y));
+  return a;
+}
+var Writer = class {
+  last;
+  index = 0;
+  encode(v) {
+    if (v.t !== "frame") {
+      if (v.t === "town" || v.t === "reset") this.last = void 0;
+      return JSON.stringify(v);
+    }
+    const f = v.f, prev = this.last?.room === f.room && ++this.index % 24 !== 0 ? this.last : void 0;
+    const same = prev && prev.drops.length === f.drops.length && f.drops.every((d, i) => d === prev.drops[i]);
+    const data = { ...f, actors: pack2(f.actors, actors, prev?.actors || []), totals: pack2(f.totals, sheets, prev?.totals || []), fx: f.fx.map(visual), drops: same ? void 0 : f.drops };
+    const out = JSON.stringify({ t: "tick", f: data });
+    this.last = f;
+    return out;
+  }
+};
 
 // server/net.ts
 var import_node_net = require("node:net");
@@ -4225,6 +4286,7 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0") {
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
+      const writer = new Writer();
       const l = hub2.open(aid, key, (data) => {
         if (ws.readyState !== import_websocket.default.OPEN) return;
         if (ws.bufferedAmount > 1024 * 1024) {
@@ -4232,7 +4294,7 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0") {
           return;
         }
         if (ws.bufferedAmount > 131072 && (data.t === "frame" || data.t === "town")) return;
-        ws.send(JSON.stringify(data));
+        ws.send(writer.encode(data));
       });
       let pong = Date.now(), bad = 0;
       const ping = setInterval(() => {
@@ -4265,25 +4327,32 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0") {
       });
     });
   });
-  let logic, frames, town;
-  const start = () => new Promise((resolve3, reject) => {
+  let logic, town;
+  const start = () => new Promise((resolve4, reject) => {
     app.once("error", reject);
     app.listen(port2, host2, () => {
       const address = app.address();
       if (address && typeof address !== "string") authority = host2 + ":" + address.port;
-      logic = setInterval(() => hub2.pump(), 1e3 / 60);
-      frames = setInterval(() => hub2.frames(), 50);
+      let next = performance.now() + 50;
+      logic = setInterval(() => {
+        hub2.pump();
+        const now = performance.now();
+        if (now >= next) {
+          next += 50;
+          if (next <= now) next = now + 50;
+          hub2.frames();
+        }
+      }, 1e3 / 60);
       town = setInterval(() => hub2.town(), 85);
-      resolve3("http://" + authority);
+      resolve4("http://" + authority);
     });
   });
-  const close = () => new Promise((resolve3) => {
+  const close = () => new Promise((resolve4) => {
     clearInterval(logic);
-    clearInterval(frames);
     clearInterval(town);
     for (const w of wss.clients) w.terminate();
     wss.close(() => {
-      app.close(() => resolve3());
+      app.close(() => resolve4());
       app.closeAllConnections();
     });
   });
@@ -4377,6 +4446,12 @@ CREATE TABLE field_kills(
 );
 CREATE INDEX field_wins ON field_kills(winner,created DESC);
 CREATE INDEX field_losses ON field_kills(fallen,created DESC);
+`, `
+CREATE TABLE myth_kills(
+ id TEXT PRIMARY KEY, zone INTEGER NOT NULL, boss INTEGER NOT NULL,
+ honors TEXT NOT NULL, created INTEGER NOT NULL
+);
+CREATE INDEX myth_by_land ON myth_kills(zone,created DESC);
 `];
 
 // server/store.ts
@@ -4517,15 +4592,17 @@ var Store = class {
     return !!this.get("SELECT 1 FROM journal WHERE owner=? AND op=?", id, op);
   }
   mutate(id, op, label, fn) {
-    return this.tx(() => {
-      const p = this.profile(id);
-      if (!this.seen(id, op)) {
-        const before = p.gold, result = fn(p);
-        this.save(p);
-        this.log(id, op, label, p.gold - before, result ?? {});
-      }
-      return p;
-    });
+    return this.tx(() => this.apply(id, op, label, fn));
+  }
+  apply(id, op, label, fn) {
+    check(this.db.isTransaction, "操作需要事务");
+    const p = this.profile(id);
+    if (!this.seen(id, op)) {
+      const before = p.gold, result = fn(p);
+      this.save(p);
+      this.log(id, op, label, p.gold - before, result ?? {});
+    }
+    return p;
   }
   history(id) {
     return this.all("SELECT label,delta,info,created FROM journal WHERE owner=? AND label NOT IN ('拾取','拾取设置','击败','使用丹药') ORDER BY id DESC LIMIT 40", id).map((x) => ({ ...x, info: JSON.parse(x.info) }));
@@ -4586,10 +4663,10 @@ function segment(a, b, p) {
     )
   );
 }
-function terrain(pillars3) {
+function terrain(pillars3, bounds = { left: 155, right: 1765, minY: 268, maxY: 1582 }) {
   const clear4 = (a, b, r = 0) => pillars3.every((p) => segment(a, b, p) >= p.r + r - 1e-3);
   function valid2(a, r) {
-    return a.x >= 155 + r && a.x <= 1765 - r && a.y >= 268 + r && a.y <= 1582 - r && clear4(a, a, r);
+    return a.x >= bounds.left + r && a.x <= bounds.right - r && a.y >= bounds.minY + r && a.y <= bounds.maxY - r && clear4(a, a, r);
   }
   function move6(a, u, amount2, slide = true) {
     let steps = Math.ceil(Math.abs(amount2) / 6);
@@ -4654,7 +4731,7 @@ function terrain(pillars3) {
     }
     return dir(a, way);
   }
-  return { clear: clear4, move: move6, seek: seek4, valid: valid2, pillars: pillars3 };
+  return { clear: clear4, move: move6, seek: seek4, valid: valid2, pillars: pillars3, bounds };
 }
 var standard = terrain(pillars);
 var { clear, move, seek, valid } = standard;
@@ -4871,7 +4948,10 @@ var mobs = [
   [2950, 34, 142, 163, 0.77, 1.22, 86, 42, 3e3],
   [2250, 24, 180, 185, 0.7, 1.24, 66, 35, 540],
   [4200, 45, 158, 174, 0.85, 1.2, 97, 43, 550],
-  [3500, 33, 172, 168, 0.64, 1.2, 88, 41, 580]
+  [3500, 33, 172, 168, 0.64, 1.2, 88, 41, 580],
+  [5400, 37, 123, 195, 0.86, 1.36, 88, 52, 650],
+  [6300, 29, 149, 207, 0.76, 1.32, 91, 49, 670],
+  [9600, 40, 164, 203, 0.78, 1.14, 104, 46, 810]
 ];
 var waves = [
   [
@@ -4938,7 +5018,10 @@ var recipes = [
   { name: "鳞光白虹衣", output: gkey(5, 2, 5), n: 1, cost: { ore: 8, scale: 2, jade: 110 } },
   { name: "龙吟引雷印", output: gkey(19, 3, 7), n: 1, cost: { ore: 20, scale: 5, feather: 4, jade: 340 } },
   { name: "龙血饮血戒", output: gkey(11, 3, 6), n: 1, cost: { ore: 18, scale: 4, feather: 5, jade: 320 } },
-  { name: "凤舞净世莲", output: gkey(18, 3, 2), n: 1, cost: { herb: 50, scale: 4, feather: 5, jade: 300 } }
+  { name: "凤舞净世莲", output: gkey(18, 3, 2), n: 1, cost: { herb: 50, scale: 4, feather: 5, jade: 300 } },
+  { name: "百炼归戈铠", output: gkey(4, 4, 5), n: 1, cost: { tooth: 10, ore: 28, feather: 5, jade: 580 } },
+  { name: "碧海泽鳞履", output: gkey(14, 4, 6), n: 1, cost: { venom: 10, ore: 25, scale: 5, jade: 580 } },
+  { name: "幽河渡夜符", output: gkey(16, 4, 2), n: 1, cost: { wick: 9, ore: 30, seal: 15, jade: 680 } }
 ];
 function upgradeCost(k) {
   const t = describe(k), n = t.upgrade + 1;
@@ -4985,7 +5068,7 @@ function preferences(p, v) {
   for (const [k, n] of Object.entries(v)) {
     check(Object.hasOwn(defaults, k), "选项不存在");
     if (k === "pickup") check(["manual", "batch", "auto"].includes(String(n)) && typeof n === "string", "无效的拾取方式");
-    else if (k === "quality") int(n, 0, 3);
+    else if (k === "quality") int(n, 0, 4);
     else if (k === "volume" || k === "musicVolume") int(n, 0, 100);
     else check(typeof n === "boolean", "该选项需要开关");
   }
@@ -5011,7 +5094,9 @@ var actions = {
   root: "选择灵根",
   form: "切换传承",
   prefs: "拾取设置",
-  tonic: "使用清心露"
+  tonic: "使用清心露",
+  learn: "参悟传承",
+  glow: "解锁流萤"
 };
 function change(s, id, op, a, d) {
   check(Object.hasOwn(actions, a), "没有这项操作");
@@ -5082,7 +5167,7 @@ function change(s, id, op, a, d) {
       case "salvage": {
         check(t.gear, "只能分解装备");
         take(p, k, n);
-        reward(p, { ore: n * ([1, 2, 4, 8][t.q] + t.upgrade) });
+        reward(p, { ore: n * ([1, 2, 4, 8, 15][t.q] + t.upgrade) });
         break;
       }
       case "craft": {
@@ -5145,6 +5230,15 @@ function change(s, id, op, a, d) {
         p.counts.form = i === p.job ? 0 : i;
         return { 职业: jobs[i].name };
       }
+      case "learn":
+      case "glow": {
+        const code = a === "learn" ? "lore" : "wisp";
+        check(k === code && !p.counts[code], "已解锁或道具不符");
+        take(p, code, 1);
+        p.counts[code] = 1;
+        if (code === "wisp") p.prefs.aura = true;
+        return { 物品: t.name };
+      }
       case "tonic": {
         check(!p.counts.tonic, "已服用清心露，出战时生效");
         take(p, "tonic", 1);
@@ -5192,6 +5286,61 @@ function fate(h, u, d, op) {
   h.social();
   return true;
 }
+
+// shared/rifts.ts
+var base = { service: "", pay: {}, reward: {}, mines: [], hp: 1, obstacles: [] };
+var rifts = [
+  {
+    ...base,
+    name: "断旌原",
+    scene: "brokenflag",
+    danger: 6,
+    boss: 15,
+    damage: 0.97,
+    cooldown: 180,
+    description: "封炉之夜，三面军旗无人收。饕餮每吞一面，炉中便多响一声战鼓。",
+    hint: "守在发光战旗旁，阻止饕餮吞旗。",
+    role: "夺宝秘境",
+    seal: "军旗",
+    points: [{ x: 780, y: 668 }, { x: 1350, y: 925 }, { x: 860, y: 1290 }],
+    bounds: { left: 155, right: 1765, minY: 275, maxY: 1582 },
+    nests: [{ i: 0, x: 610, y: 900 }, { i: 3, x: 628, y: 1320 }, { i: 5, x: 1044, y: 484 }, { i: 1, x: 1526, y: 1380 }, { i: 15, x: 1178, y: 941 }]
+  },
+  {
+    ...base,
+    name: "盐骨泽",
+    scene: "brine",
+    danger: 7,
+    boss: 16,
+    damage: 1.04,
+    cooldown: 180,
+    description: "潮水退后，闸下露出一条白骨垒成的长堤。九声嘶鸣，从堤下依次响起。",
+    hint: "踩亮水闸，在青色圈里避洪。双闸齐开可破防。",
+    role: "夺宝秘境",
+    seal: "水闸",
+    points: [{ x: 798, y: 881 }, { x: 1294, y: 1205 }],
+    bounds: { left: 178, right: 1742, minY: 633, maxY: 1540 },
+    nests: [{ i: 8, x: 643, y: 1050 }, { i: 9, x: 710, y: 1380 }, { i: 10, x: 1300, y: 765 }, { i: 8, x: 1555, y: 1310 }, { i: 16, x: 1150, y: 990 }]
+  },
+  {
+    ...base,
+    name: "倒渡津",
+    scene: "ferry",
+    danger: 8,
+    boss: 17,
+    damage: 1.08,
+    cooldown: 300,
+    description: "渡船逆流，鬼王提灯点名。每一盏亮起的河灯，都是世上一个没能等到天明的人。",
+    hint: "避开脚下残影，循亮灯进入青圈。破咒后集火。",
+    role: "世界首领",
+    seal: "引魂灯",
+    points: [{ x: 765, y: 832 }, { x: 1325, y: 861 }, { x: 1040, y: 1292 }],
+    bounds: { left: 291, right: 1629, minY: 515, maxY: 1415 },
+    nests: [{ i: 4, x: 609, y: 1120 }, { i: 6, x: 910, y: 656 }, { i: 4, x: 1499, y: 1130 }, { i: 17, x: 1104, y: 994 }]
+  }
+];
+var qualify = (max) => Math.ceil(max * 0.015);
+var riftKey = (zone) => 200 + zone;
 
 // shared/world.ts
 var cities = ["桃溪村", "云津城", "沧澜港", "玉霄城", "赤霄关"];
@@ -5287,10 +5436,11 @@ var provinces = [
   }
 ];
 var fields = provinces.map((v) => terrain(v.obstacles));
+var riftFields = rifts.map((v) => terrain(v.obstacles, v.bounds));
 var lists = terrain([]);
 var openLand = (mode) => mode === "field" || mode === "hunt";
 function layout(mode, zone) {
-  return openLand(mode) ? fields[zone] : mode === "duel" ? lists : standard;
+  return mode === "rift" ? riftFields[zone] : openLand(mode) ? fields[zone] : mode === "duel" ? lists : standard;
 }
 var tileKey = (zone, n) => "gather" + zone + "_" + n;
 var perTown = (loc) => "grant" + loc;
@@ -5298,6 +5448,9 @@ var spawnSite = (id) => ({ x: 322 + id % 3 * 41, y: 869 + id % 4 * 54 });
 
 // shared/bestiary.ts
 var tales2 = {
+  15: { epithet: "吞旌熔城", style: "吞旗 · 炉铁迸溅", color: "#ffad75", bio: rifts[0].description, wind: "连续两击后，饕餮扑向一面军旗。", reply: "在青圈停留 0.65 秒护旗。失守时回复 4% 气血，三旗尽失则重置。" },
+  16: { epithet: "九首同潮", style: "毒涎 · 双闸泄洪", color: "#a9ffd0", bio: rifts[1].description, wind: "避开毒涎，涨潮前到水闸站定 0.65 秒。", reply: "在亮起的水闸里避洪。双闸同时开启能让相柳露出破绽。" },
+  17: { epithet: "长夜引渡人", style: "照影 · 万灯渡魂", color: "#debeff", bio: rifts[2].description, wind: "影镰会斩向你和两秒前的残影。", reply: "鬼灯亮时踏入青圈，站定 0.65 秒引灯，留在灯火中直到魂潮消退。" },
   12: { epithet: "桃林照影", style: "狐火三叠", color: "#ffb6bc", bio: "村人说，山洪来那夜，九条白尾铺成了一座桥。后来，桥上第一个过河的孩子再也没回来。", wind: "狐火在目标两侧同时点燃，约一秒后落下。", reply: "沿纵向走出火圈。留一次闪避应对残血时的连发。" },
   7: { epithet: "噬日之翼", style: "裂地冲锋", color: "#ff9c6d", bio: "它曾是归羽台的守门兽。山门坍塌后，仍在白石道上扑向每一道持剑的影子。", wind: "振翅蓄势约一秒，按锁定时的方向冲锋。", reply: "隔柱诱撞，破绽时伤害提升六成。过半血后防天雷。" },
   11: { epithet: "渊海旧主", style: "逆流潮眼", color: "#89e7ff", bio: "蛟龙用一片逆鳞封住海底的裂隙。每天退潮，鳞下都会传来一阵从未停过的鼓声。", wind: "每第三次施法召来大潮，青色潮眼在附近显现。", reply: "站进潮眼，不要躲柱后。退潮后一息半，逆鳞暴露。" },
@@ -5307,7 +5460,8 @@ var tales2 = {
 function entry(i) {
   const zone = provinces.findIndex((a) => a.boss === i);
   const [hp, def] = mobs[i];
-  return { i, zone, name: names[i], stats: { hp: Math.round(hp * provinces[zone].hp), def }, q: pools[i][5], mat: [11, 14].includes(i) ? "scale" : "feather", ...tales2[i] };
+  const rift = rifts.findIndex((r) => r.boss === i);
+  return { i, zone, rift, name: names[i], stats: { hp: Math.round(hp * (provinces[zone]?.hp || 1)), def }, q: (rift >= 0 ? richPools : pools)[i][5], mat: ancients[i]?.resource || ([11, 14].includes(i) ? "scale" : "feather"), ...tales2[i] };
 }
 
 // shared/residents.ts
@@ -5439,8 +5593,8 @@ var residents = roster.map(([name, work2, color, story, line, service, action, f
   y: i % 2 ? 1240 : 1160
 }));
 function errand(p, i) {
-  const job = residents[i].job, step = p.counts["errand" + i] || 0, base2 = p.counts["base" + i] || 0;
-  const v = job.key ? (p.counts[job.key] || 0) - base2 : Number(Object.entries(job.pay).every(([k, n]) => (p.bag[k] || 0) >= n && !p.locked.includes(k)));
+  const job = residents[i].job, step = p.counts["errand" + i] || 0, base3 = p.counts["base" + i] || 0;
+  const v = job.key ? (p.counts[job.key] || 0) - base3 : Number(Object.entries(job.pay).every(([k, n]) => (p.bag[k] || 0) >= n && !p.locked.includes(k)));
   const progress = step === 2 ? job.n : step === 0 ? 0 : Math.min(job.n, Math.max(0, v));
   return { step, progress, ready: step === 1 && v >= job.n };
 }
@@ -5592,9 +5746,9 @@ var import_node_crypto3 = require("node:crypto");
 // server/drops.ts
 var import_node_crypto2 = require("node:crypto");
 var chance = () => (0, import_node_crypto2.randomInt)(16777216) / 16777216;
-var grade = (i) => [7, 11, 12, 13, 14].includes(i) ? "boss" : [5, 6, 10].includes(i) ? "elite" : "regular";
-function loot(i, hard, random = chance) {
-  const g = grade(i), prizes = [], d = roll(i, random);
+var grade = (i) => [7, 11, 12, 13, 14, 15, 16, 17].includes(i) ? "boss" : [5, 6, 10].includes(i) ? "elite" : "regular";
+function loot(i, hard, random = chance, free = false) {
+  const g = grade(i), prizes = [], d = roll(i, random, free);
   if (d.gold) prizes.push({ sku: "jade", qty: d.gold * (1 + hard) });
   if (d.mat) prizes.push({ sku: [0, 2, 4, 9].includes(i) ? "herb" : "ore", qty: (g === "boss" ? 4 : g === "elite" ? 2 : 1) + hard });
   for (const a of d.gear) prizes.push({ sku: gkey(a.id, a.q, a.affix), qty: 1 });
@@ -5603,6 +5757,17 @@ function loot(i, hard, random = chance) {
     prizes.push({ sku: "seal", qty: 2 + hard });
     if (hard > 0 && random() < [0, 0.25, 0.58][hard]) prizes.push({ sku: gkey(Math.floor(random() * 20), random() < 0.16 * hard ? 3 : 2, Math.floor(random() * 9)), qty: 1 });
   } else if (g === "elite" && random() < 0.6) prizes.push({ sku: "seal", qty: 1 });
+  if (free) {
+    if (g === "boss") {
+      const rare = ancients[i];
+      if (rare) {
+        prizes.push({ sku: rare.resource, qty: 1 });
+        if (random() * 100 < rare.myth) prizes.push({ sku: gkey(rare.id, 4, Math.floor(random() * 9)), qty: 1 });
+        if (random() * 100 < rare.lore) prizes.push({ sku: "lore", qty: 1 });
+        if (random() * 100 < rare.wisp) prizes.push({ sku: "wisp", qty: 1 });
+      }
+    }
+  }
   return prizes;
 }
 var DropBoard = class {
@@ -5619,9 +5784,14 @@ var DropBoard = class {
     return this.piles.get(id) || [];
   }
   award(owner, nonce, center, prizes, meta = {}) {
+    const result = this.s.tx(() => this.prepare(owner, nonce, center, prizes, meta));
+    this.attach(owner, result.created);
+    return result;
+  }
+  prepare(owner, nonce, center, prizes, meta = {}) {
     const op = "drop:" + this.room + ":" + nonce;
     const created = [];
-    const p = this.s.mutate(owner, op, meta.chest ? "开启宝匣" : "击败", (p2) => {
+    const p = this.s.apply(owner, op, meta.chest ? "开启宝匣" : "击败", (p2) => {
       resetDay(p2);
       const { enemy, hard, world } = meta;
       if (enemy !== void 0) {
@@ -5647,7 +5817,6 @@ var DropBoard = class {
       }
       return { 来源: enemy === void 0 ? "宝匣" : names[enemy], 掉落: prizes };
     });
-    this.attach(owner, created);
     return { p, created };
   }
   attach(owner, created) {
@@ -5735,6 +5904,9 @@ var Unit = class {
   breakTime = 0;
   skill = 0;
   mark = 0;
+  shielder = 0;
+  wounds = 0;
+  woundedBy = 0;
   cast;
   charge = 0;
   cd = 0.42;
@@ -5810,6 +5982,7 @@ var Player = class extends Unit {
   pickAfter = 0;
   idleSince = 0;
   arrived = 0;
+  commandUntil = 0;
   totals = { damage: 0, healed: 0, absorbed: 0, dodges: 0, rescues: 0, slain: 0, downs: 0 };
   update(p) {
     this.profile = p;
@@ -5853,6 +6026,7 @@ var Player = class extends Unit {
   }
   snap() {
     const a = super.snap();
+    if (this.profile.counts.wisp && this.profile.prefs.aura) a.aura = true;
     if (this.swing) a.wind = this.swing.t;
     a.skill = this.skill;
     return a;
@@ -5919,6 +6093,12 @@ function restore(w, healer, u, v) {
   if (!n) return;
   u.hp += n;
   healer.totals.healed += n;
+  if (u.wounds > 0) {
+    const boss = w.mobs.find((e) => e.id === u.woundedBy && e.hp && e.alerted);
+    const credit = Math.min(n, u.wounds);
+    u.wounds -= credit;
+    if (boss && u !== healer && u.camp === healer.camp) w.credit(healer, boss, credit * 1.25, true);
+  }
   w.text(u, "+" + n, "#83ffbd");
   for (const e of w.mobs) if (e.alerted && dist(e, healer) < 580) {
     e.threat(healer, n * 0.4);
@@ -5927,7 +6107,10 @@ function restore(w, healer, u, v) {
 }
 function giveShield(w, healer, u, hp, duration = 5) {
   if (!u.hp) return;
-  u.shield = Math.max(u.shield, Math.round(hp));
+  if (hp > u.shield) {
+    u.shield = Math.round(hp);
+    u.shielder = healer.id;
+  }
   u.ward = Math.max(u.ward, duration);
   w.fx("ward", u, "#9bffdc", 55, 0.46);
   for (const e of w.mobs) if (e.alerted && dist(u, e) < 500) e.contributed.add(healer.id);
@@ -5941,11 +6124,23 @@ function evade(w, t) {
   }
   return true;
 }
-function lose(w, t, base2, source, knock = false, style = "", color = "#ffac94") {
-  let n = Math.max(1, Math.round(base2)), taken = Math.min(t.shield, n);
+function lose(w, t, base3, source, knock = false, style = "", color = "#ffac94") {
+  let n = Math.max(1, Math.round(base3)), taken = Math.min(t.shield, n);
   t.shield -= taken;
   n -= taken;
   const actual = Math.min(t.hp, n);
+  if (w.mode === "rift") {
+    if (source instanceof Mob && source.boss) {
+      if (t.woundedBy !== source.id) {
+        t.wounds = 0;
+        t.woundedBy = source.id;
+      }
+      t.wounds += actual;
+      if (t instanceof Player && actual && t.commandUntil > w.elapsed) w.credit(t, source, actual * 0.32, true);
+      const guard = w.players.get(t.shielder);
+      if (taken && guard && guard.camp === t.camp) w.credit(guard, source, taken, true);
+    } else if (source instanceof Player && t instanceof Mob && actual) w.credit(source, t, actual, false);
+  }
   if (t instanceof Player) t.totals.absorbed += taken;
   if (actual <= 0) {
     w.text(t, "格挡", "#acfffc");
@@ -6220,7 +6415,8 @@ function companion(w, a, p) {
   }
   a.buff -= tick;
   const target = w.target(p), d = dist(a, p);
-  const t = target && w.mayStrike(p, target, a) && d < 430 && (target instanceof Mob ? target.alerted : true) ? target : p;
+  const directed = !w.wild || p.commandUntil > w.elapsed;
+  const t = directed && target && w.mayStrike(p, target, a) && d < 430 && (target instanceof Mob ? target.alerted : true) ? target : p;
   const range = t === p ? 106 : a.i === -3 ? 285 : 104;
   if (dist(a, t) > range || !clear4(a, t)) {
     const u = seek4(a, t);
@@ -6463,10 +6659,15 @@ var Battle = class {
     return this.mode === "duel" || this.mode === "war";
   }
   get wild() {
-    return this.mode === "field" || this.mode === "hunt";
+    return this.mode === "field" || this.contested;
   }
   get contested() {
-    return this.mode === "hunt";
+    return this.mode === "hunt" || this.mode === "rift";
+  }
+  think(e) {
+    mind(this, e);
+  }
+  credit(_p, _e, _n, _support) {
   }
   mayLeave(_p) {
     return true;
@@ -6570,11 +6771,13 @@ var Battle = class {
     p.move = unit(x, y);
     p.held = held === true;
     p.inputAt = this.elapsed;
+    if (p.held) p.commandUntil = this.elapsed + 12;
     if (x || y || held) this.started = true;
   }
   press(p, k, target) {
     int(k, 0, 6);
     if (!p.hp || this.ended || p.offline || this.paused || this.countdown > 0) return;
+    if (k !== 3 && k !== 4) p.commandUntil = this.elapsed + 12;
     if (k === 5) {
       const choices = this.opponents(p);
       const u = target === 0 ? void 0 : target != null ? choices.find((t) => t.id === target) : choices[(choices.indexOf(this.target(p)) + 1) % choices.length];
@@ -6588,8 +6791,8 @@ var Battle = class {
         p.cancel();
         p.swing = void 0;
         p.saveTarget = t.id;
-        p.saveTime = 1.5;
-        this.fx("heal", t, "#a9ffe6", 94, 1.5);
+        p.saveTime = p.profile.counts.lore ? 1 : 1.5;
+        this.fx("heal", t, "#a9ffe6", 94, p.saveTime);
       }
       return;
     }
@@ -6615,7 +6818,7 @@ var Battle = class {
     source.totals.slain++;
     for (const p of this.players.values()) {
       if (!this.eligible(p, a, source)) continue;
-      const result = this.board.award(p.id, String(a.id), a, loot(a.i, this.hard), { enemy: a.i, hard: this.hard, world: this.wild });
+      const result = this.board.award(p.id, String(a.id), a, loot(a.i, this.hard, void 0, this.mode === "rift"), { enemy: a.i, hard: this.hard, world: this.wild });
       this.sync(p, result.p);
       this.burst(p, a, result.created);
     }
@@ -6630,6 +6833,7 @@ var Battle = class {
     this.note(a, "已倒地，队友可在身边救援");
   }
   revive(p) {
+    p.wounds = 0;
     p.hp = Math.round(p.max * 0.55);
     p.immune = 2.3;
     p.stun = 0;
@@ -6691,7 +6895,7 @@ var Battle = class {
     }
     this.fields = this.fields.filter((f) => f.time > 0);
     this.mobs = this.mobs.filter((e) => e.hp > 0);
-    for (const e of this.mobs) mind(this, e);
+    for (const e of this.mobs) this.think(e);
     if (!this.versus && this.frame % 12 === 0) for (const p of this.players.values()) {
       if (!p.hp || p.pickAfter > this.elapsed || p.profile.prefs.pickup !== "auto") continue;
       if (this.board.for(p.id).some((d) => dist(d, p) <= 118) || this.mode === "trial" && !this.opened.has(p.id) && dist(p, chest) < 130) {
@@ -6744,12 +6948,24 @@ var Battle = class {
     this.ended = true;
     this.endedAt = Date.now();
   }
-  snapshot(p) {
-    const actors = [...this.mobs];
+  shared;
+  common() {
+    const actors2 = [...this.mobs];
     for (const u of this.players.values()) {
-      actors.push(u);
-      if (u.companion?.hp) actors.push(u.companion);
+      actors2.push(u);
+      if (u.companion?.hp) actors2.push(u.companion);
     }
+    return { actors: actors2.map((x) => x.snap()), totals: this.ended ? this.sheets : this.totals(), fields: this.fields.map((f) => ({ ...pos(f), r: f.r, color: f.color, time: f.time, camp: f.camp })) };
+  }
+  sendFrames(emit) {
+    this.shared = this.common();
+    try {
+      for (const p of this.players.values()) emit(p);
+    } finally {
+      this.shared = void 0;
+    }
+  }
+  snapshot(p) {
     return {
       room: this.id,
       mode: this.mode,
@@ -6759,18 +6975,16 @@ var Battle = class {
       paused: this.paused,
       countdown: this.countdown,
       outcome: this.outcomes.get(p.id) || "",
-      actors: actors.map((x) => x.snap()),
+      ...this.shared || this.common(),
       cd: [...p.cold],
       target: this.target(p)?.id || 0,
       fx: [...this.events, ...this.privateFx.get(p.id) || []],
-      fields: this.fields.map((f) => ({ ...pos(f), r: f.r, color: f.color, time: f.time, camp: f.camp })),
-      drops: this.board.for(p.id),
+      drops: this.board.for(p.id).slice(),
       phase: this.phase,
       kills: this.kills,
       crashes: this.crashes,
       next: this.next,
       chest: this.mode === "trial" && !this.opened.has(p.id),
-      totals: this.ended ? this.sheets : this.totals(),
       rescue: p.saveTime,
       remaining: this.remaining,
       points: this.points,
@@ -6994,15 +7208,15 @@ var Arena = class extends Battle {
   settle(winner, reason, forfeit = false) {
     if (this.ended) return;
     const war = this.mode === "war";
-    const sheets = [...this.departures.values(), ...this.totals().filter((p) => !this.departures.has(p.id))].sort((a, b) => a.camp - b.camp);
+    const sheets2 = [...this.departures.values(), ...this.totals().filter((p) => !this.departures.has(p.id))].sort((a, b) => a.camp - b.camp);
     const db2 = this.store, now = Date.now(), duration = Math.round(this.elapsed * 1e3);
     const results = /* @__PURE__ */ new Map();
-    const rated = !forfeit && (war ? Math.max(...this.scores) > 0 : sheets.some((a) => a.damage > 0));
-    const report = JSON.stringify(sheets);
+    const rated = !forfeit && (war ? Math.max(...this.scores) > 0 : sheets2.some((a) => a.damage > 0));
+    const report = JSON.stringify(sheets2);
     db2.tx(() => {
       db2.run("INSERT INTO conflicts VALUES(?,?,?,?,?,?,?,?)", this.id, this.mode, ...this.names, ...this.scores, duration, now);
       if (war && winner && rated) db2.run("UPDATE guilds SET score=score+10 WHERE id=?", this.guilds[winner - 1]);
-      for (const row of sheets) {
+      for (const row of sheets2) {
         const side2 = row.camp, away = this.departures.has(row.id);
         const result = away ? "lose" : winner === 0 ? "draw" : side2 === winner ? "win" : "lose";
         const p = db2.profile(row.id);
@@ -7016,13 +7230,13 @@ var Arena = class extends Battle {
         results.set(row.id, result);
       }
     });
-    this.sheets = sheets;
+    this.sheets = sheets2;
     this.outcomes = results;
     this.ended = true;
     this.endedAt = now;
     this.reason = reason + (rated ? "" : " · 不计榜");
     if (war) this.hub.refreshGuild();
-    for (const row of sheets) this.hub.refresh(row.id);
+    for (const row of sheets2) this.hub.refresh(row.id);
     this.hub.social();
   }
 };
@@ -7045,10 +7259,10 @@ var Wild = class extends Battle {
   slots = /* @__PURE__ */ new Map();
   timers = /* @__PURE__ */ new Map();
   get region() {
-    return provinces[this.zone];
+    return this.mode === "rift" ? rifts[this.zone] : provinces[this.zone];
   }
   get spawnKey() {
-    return this.zone + (this.mode === "hunt" ? 100 : 0);
+    return this.mode === "rift" ? riftKey(this.zone) : this.zone + (this.mode === "hunt" ? 100 : 0);
   }
   appear(slot) {
     const n = this.region.nests[slot];
@@ -7260,15 +7474,15 @@ function history(db2, id) {
 
 // server/contest.ts
 var Contest = class extends Wild {
-  constructor(h, zone, random = chance) {
-    super(h, zone, "hunt");
+  constructor(h, zone, random = chance, mode = "hunt") {
+    super(h, zone, mode);
     this.random = random;
   }
   random;
   parties = /* @__PURE__ */ new Map();
   nextTeam = 0;
   get free() {
-    return false;
+    return this.mode === "rift";
   }
   enter(id) {
     const u = this.hub.online.get(id);
@@ -7434,6 +7648,343 @@ function law(h, u, d) {
   h.rooms.add(arena);
   if (u.party) u.party.ready = [u.party.leader];
   h.assign(u, arena);
+  h.social();
+  return true;
+}
+
+// server/rites.ts
+var makeRite = () => ({
+  active: [],
+  progress: [],
+  lost: [],
+  hint: "",
+  guards: /* @__PURE__ */ new Map(),
+  echoes: [],
+  round: 0
+});
+function begin2(w, e) {
+  const state = w.rite, land = w.land, all = land.points.map((_, i) => i), flags = all.filter((i) => !state.lost.includes(i));
+  const pick2 = flags[state.round++ % flags.length];
+  state.active = w.zone === 1 ? all : [pick2];
+  state.progress = all.map(() => 0);
+  state.guards.clear();
+  state.hint = ["吞旌 · 进青圈护旗", "泽涌 · 踩亮闸门，在圈内避洪", "引魂渡 · 进青灯避魂潮"][w.zone];
+  const extra2 = state.active.map((i) => land.points[i]);
+  const time = w.zone === 1 ? 4 : w.zone === 2 ? 3.5 : 3.75;
+  e.cast = { kind: "ritual", from: pos(e), to: extra2[0], r: w.zone === 0 ? 122 : 155, t: time, total: time, extra: extra2 };
+}
+function defend(w, e, c) {
+  const state = w.rite;
+  for (const p of w.players.values()) {
+    const at = p.hp && !p.offline ? state.active.find((i) => dist(w.land.points[i], p) <= c.r) : void 0;
+    if (at === void 0) {
+      state.guards.delete(p.id);
+      continue;
+    }
+    const prev = state.guards.get(p.id);
+    const time = (prev?.at === at ? prev.time : 0) + tick;
+    state.guards.set(p.id, { at, time });
+  }
+  state.active.forEach((at) => {
+    if (state.progress[at] >= 1) return;
+    const defenders = [...state.guards].filter(([, v]) => v.at === at);
+    state.progress[at] = Math.min(1, Math.max(0, ...defenders.map(([, v]) => v.time)) / 0.65);
+    if (state.progress[at] === 1) {
+      for (const [id, d] of defenders) if (d.time >= 0.43) w.credit(w.players.get(id), e, e.max * 0.021, true);
+      w.fx("ward", w.land.points[at], "#a0ffcf", c.r, 0.62);
+    }
+  });
+}
+function resolve2(w, e, c, power) {
+  const state = w.rite;
+  const safe2 = state.active.filter((i) => state.progress[i] === 1).map((i) => w.land.points[i]);
+  const win = safe2.length === state.active.length;
+  const flags = w.zone === 0;
+  if (flags && !win) {
+    state.lost.push(state.active[0]);
+    e.hp = Math.min(e.max, e.hp + Math.round(0.04 * e.max));
+    w.fx("nova", c.to, "#ff815e", 315, 0.8);
+    for (const u of w.opponents(e)) if (dist(c.to, u) <= 315) monsterHurt(w, e, u, power * 1.65, true);
+    if (state.lost.length >= 3) {
+      w.resetBoss(e, "三旗尽失，饕餮吞火重生");
+      return;
+    }
+    w.broadcast("失守一旗  ·  饕餮回复 4% 气血");
+  } else if (!flags) {
+    w.fx("wave", e, w.zone === 1 ? "#83ffe1" : "#c3a1ff", 530, 0.86);
+    for (const u of w.opponents(e)) if (!safe2.some((z) => dist(z, u) <= c.r)) monsterHurt(w, e, u, power * 1.86, true);
+    if (!win && w.zone === 1) w.broadcast(safe2.length ? "水闸独撑，洪流未尽" : "双闸失守");
+  }
+  if (win) {
+    e.stun = e.breakTime = 2.3;
+    w.text(e, "破绽！", "#ffdc78");
+    w.fx("crash", e, "#ffe599", 144, 0.6);
+    w.broadcast(["军旗尚在", "双闸齐开", "渡魂灯亮"][w.zone] + "  ·  伤害提升 60%");
+  }
+  state.active = [];
+  state.progress = [];
+  state.guards.clear();
+  state.hint = "";
+}
+function cast(w, e, a) {
+  const from = pos(e), half = e.hp <= e.max * 0.5;
+  const which = e.cycle++ % 3;
+  if (which === 2) {
+    begin2(w, e);
+    return;
+  }
+  const angle = Math.atan2(a.y - e.y, a.x - e.x);
+  const ray = (r2, length) => plus(e, { x: Math.cos(angle + r2), y: Math.sin(angle + r2) }, length);
+  let kind = "rays", r = 54, t = 1.18;
+  let extra2;
+  if (w.zone === 0) {
+    if (which === 0) {
+      extra2 = [ray(-0.51, 342), ray(0, 356), ray(0.51, 342)];
+      r = 88;
+    } else {
+      const n = half ? 8 : 6;
+      extra2 = Array.from({ length: n }, (_, i) => ray(i * 2 * Math.PI / n, 820));
+      r = 44;
+      t = 1.36;
+    }
+  } else if (w.zone === 1) {
+    if (which === 0) {
+      const n = half ? 2 : 1;
+      extra2 = Array.from({ length: n * 2 + 1 }, (_, i) => ray((i - n) * 0.45, 860));
+      r = 47;
+    } else {
+      kind = "souls";
+      r = 126;
+      t = 1.26;
+      extra2 = w.opponents(e).filter((x) => x instanceof Player).map(pos);
+      extra2.push({ x: a.x - 230, y: a.y + 44 }, { x: a.x + 230, y: a.y - 44 });
+    }
+  } else {
+    if (which === 0) {
+      kind = "souls";
+      r = half ? 159 : 132;
+      t = 1.12;
+      extra2 = [...w.rite.echoes[0] || [], ...w.opponents(e).filter((u) => u instanceof Player).map(pos)];
+      extra2 = extra2.filter((z, i, list) => i === list.findIndex((x) => dist(z, x) < 42));
+    } else {
+      r = 62;
+      extra2 = Array.from({ length: half ? 7 : 5 }, (_, i) => ray(i * Math.PI * 2 / (half ? 7 : 5), 940));
+    }
+  }
+  if (!extra2.length) extra2 = [pos(a)];
+  e.cast = { kind, from, to: extra2[0], r, t, total: t, extra: extra2 };
+}
+function mythMind(w, e) {
+  e.tick(tick);
+  if (e.hp <= 0) return;
+  const [, , speed, reach, , rest, power, , aggro] = mobs[e.i];
+  const units = w.opponents(e);
+  const nearby = units.filter((a2) => dist(a2, e) < 1040 && !a2.offline);
+  if (!nearby.length) {
+    if (e.alerted && (e.idle += tick) > 12) w.resetBoss(e, "首领脱离交战，战局已重置");
+    return;
+  }
+  e.idle = 0;
+  if (e.stun > 0) return;
+  e.tauntTime -= tick;
+  if (w.frame % 60 === 0) for (const [id, n] of e.aggro) e.aggro.set(id, n * 0.72);
+  const a = e.choose(nearby);
+  if (dist(a, e) <= Math.min(aggro, 565)) e.alerted = true;
+  if (!e.alerted) return;
+  if (w.zone === 2 && w.frame % 15 === 0) {
+    w.rite.echoes.push(nearby.filter((x) => x instanceof Player).map(pos));
+    if (w.rite.echoes.length > 9) w.rite.echoes.shift();
+  }
+  const c = e.cast;
+  if (c) {
+    if (c.kind === "ritual") defend(w, e, c);
+    if ((c.t -= tick) > 0) return;
+    e.cast = void 0;
+    e.pose = 0.36;
+    e.cd = rest * (e.hp < e.max * 0.24 ? 0.72 : 1);
+    if (c.kind === "ritual") {
+      resolve2(w, e, c, power);
+      return;
+    }
+    const rays = c.kind === "rays", zones = c.extra || [c.to], col = ["#ff9260", "#a0f666", "#cd9bfa"][w.zone];
+    for (const z of zones) w.fx(rays ? "blade" : w.zone === 2 ? "foxfire" : "glacier", rays ? c.from : z, col, c.r, 0.54, z);
+    for (const u of units) if (zones.some((z) => (rays ? segment(c.from, z, u) : dist(z, u)) <= c.r)) {
+      monsterHurt(w, e, u, power * (rays ? 1.05 : 1.28), true);
+    }
+    return;
+  }
+  e.face = a.x >= e.x ? 1 : -1;
+  if (e.cd > 0) {
+    if (dist(e, a) > reach * 0.68 && dist(e, e.home) < 455) {
+      w.ground.move(e, dir(e, a), speed * tick);
+      e.moving = true;
+    } else if (dist(e, e.home) >= 455) w.ground.move(e, dir(e, e.home), speed * tick);
+    return;
+  }
+  cast(w, e, a);
+}
+
+// server/rift.ts
+var Rift = class extends Contest {
+  rite = makeRite();
+  marks = /* @__PURE__ */ new Map();
+  report = [];
+  constructor(h, zone, random = chance) {
+    super(h, zone, random, "rift");
+  }
+  get land() {
+    return rifts[this.zone];
+  }
+  get boss() {
+    return this.mobs.find((e) => e.i === this.land.boss && e.hp > 0);
+  }
+  get minimum() {
+    return qualify(mobs[this.land.boss][0]);
+  }
+  think(e) {
+    if (e.i === this.land.boss) mythMind(this, e);
+    else super.think(e);
+  }
+  resetBoss(e, reason) {
+    Object.assign(e, e.home);
+    e.aggro.clear();
+    e.alerted = false;
+    e.cast = void 0;
+    e.contributed.clear();
+    e.cycle = e.tauntTime = e.stun = e.breakTime = e.mark = e.idle = 0;
+    e.hp = e.max;
+    e.cd = 0.55;
+    this.clearRite();
+    this.broadcast(reason);
+  }
+  clearRite() {
+    this.marks.clear();
+    this.rite = makeRite();
+    for (const p of this.players.values()) p.wounds = 0;
+  }
+  remove(id) {
+    super.remove(id);
+    this.marks.delete(id);
+    this.rite.guards.delete(id);
+  }
+  credit(p, e, amount2, support) {
+    if (e.i !== this.land.boss || !this.slots.has(e) || !amount2 || p.offline || this.players.get(p.id) !== p || dist(p, e) > 1100) return;
+    const mark = this.marks.get(p.id) || { damage: 0, help: 0, at: 0 };
+    mark.at = this.elapsed;
+    if (support) mark.help += amount2;
+    else mark.damage += amount2;
+    this.marks.set(p.id, mark);
+  }
+  honors() {
+    return [...this.marks].map(([id, m]) => {
+      const { name, job } = this.players.get(id);
+      const damage2 = Math.round(m.damage), help = Math.round(m.help);
+      return { id, name, job, damage: damage2, help, points: damage2 + help };
+    }).sort((a, b) => b.points - a.points || a.id - b.id);
+  }
+  qualified(p, e) {
+    const m = this.marks.get(p.id);
+    return !!m && this.elapsed - m.at <= 30 && dist(p, e) <= 1180 && (!p.offline || this.elapsed - p.offlineAt <= 10) && Math.round(m.damage) + Math.round(m.help) >= this.minimum;
+  }
+  down(e, source) {
+    if (!(e instanceof Mob) || e.i !== this.land.boss) return super.down(e, source);
+    const slot = this.slots.get(e);
+    if (slot === void 0) return;
+    const now = Date.now(), deadline = now + this.land.cooldown * 1e3;
+    const honor = this.honors().filter((row) => this.qualified(this.players.get(row.id), e));
+    const id = this.id + ":" + e.id;
+    const rollAll = () => {
+      this.store.run("INSERT INTO myth_kills VALUES(?,?,?,?,?)", id, this.zone, e.i, JSON.stringify(honor), now);
+      this.store.run("INSERT INTO respawns VALUES(?,?,?) ON CONFLICT(zone,nest) DO UPDATE SET deadline=excluded.deadline", this.spawnKey, slot, deadline);
+      return honor.map((m) => this.board.prepare(m.id, String(e.id), e, loot(e.i, 0, this.random, true), { enemy: e.i, world: true }));
+    };
+    let results;
+    try {
+      results = this.store.tx(rollAll);
+    } catch (err) {
+      e.hp = 1;
+      e.immune = 0.12;
+      throw err;
+    }
+    this.report = honor;
+    this.remaining = this.land.cooldown;
+    this.slots.delete(e);
+    this.timers.set(slot, deadline);
+    this.fx("death", e, "#ffe091", e.i, 0.65);
+    this.kills++;
+    source instanceof Player && source.totals.slain++;
+    for (const { p, created } of results) {
+      const hero = this.players.get(p.id);
+      this.sync(hero, p);
+      this.board.attach(p.id, created);
+      this.burst(hero, e, created);
+      this.note(hero, "讨伐有功  ·  战利品已落地");
+    }
+    for (const v of this.players.values()) if (!honor.some((m) => m.id === v.id)) this.note(v, "参战贡献或临场条件不足，未获得战利品");
+    this.clearRite();
+    const msg = e.name + " 已降伏  ·  " + (honor.length ? honor[0].name + " 居首功" : "无人录名") + "  ·  " + this.land.cooldown / 60 + " 分钟后再临";
+    this.broadcast(msg);
+    if (this.zone === 2) {
+      for (const u of this.hub.online.values()) if (!u.room) u.note(msg);
+    }
+  }
+  advance() {
+    const waiting = this.remaining > 0;
+    super.advance();
+    if (waiting && this.remaining <= 0) {
+      this.report = [];
+      if (this.zone === 2) {
+        for (const u of this.hub.online.values()) if (!u.room) u.note("倒渡津灯火重燃，幽冥鬼王再临");
+      }
+    }
+  }
+  snapshot(p) {
+    const result = super.snapshot(p);
+    const boss = this.boss;
+    const ranking = boss ? this.honors() : this.report, rank = ranking.findIndex((m) => m.id === p.id);
+    const { active, progress, lost, hint } = this.rite;
+    result.rite = {
+      active: [...active],
+      progress: progress.map((v) => Math.round(v * 100) / 100),
+      lost: [...lost],
+      hint,
+      top: ranking.slice(0, 3),
+      own: ranking[rank]?.points || 0,
+      rank: rank + 1,
+      finished: !boss,
+      need: this.minimum,
+      eligible: boss ? this.qualified(p, boss) : rank >= 0
+    };
+    return result;
+  }
+};
+function riftInfo(h, u) {
+  const ts = Date.now();
+  const lands = rifts.map((a, i) => {
+    const r = [...h.rooms].find((v) => v.mode === "rift" && v.zone === i);
+    const deadline = h.db.get("SELECT deadline FROM respawns WHERE zone=? AND nest=?", riftKey(i), a.nests.length - 1)?.deadline || 0;
+    const recent = h.db.get("SELECT honors,created FROM myth_kills WHERE zone=? ORDER BY created DESC LIMIT 1", i);
+    const max = mobs[a.boss][0];
+    return { population: r?.players.size || 0, deadline, hp: r?.boss?.hp ?? (ts < deadline ? 0 : max), max, top: recent ? JSON.parse(recent.honors).slice(0, 3) : [], at: recent?.created || 0 };
+  });
+  u.send({ t: "riftInfo", lands, ts });
+}
+function riftAction(h, u, d) {
+  if (d.t === "riftInfo") {
+    riftInfo(h, u);
+    return true;
+  }
+  if (d.t !== "rift") return false;
+  check(!u.room && !u.deal, "请先回城并结束交易");
+  check(d.accept === true, "进入前请确认自由交战和爆装风险");
+  const zone = int(d.zone, 0, rifts.length - 1);
+  check(level(u.p.xp) >= justice.level, "达到 2 级后才能进入夺宝秘境");
+  let r = [...h.rooms].find((v) => v.mode === "rift" && v.zone === zone);
+  if (!r) r = new Rift(h, zone);
+  r.enter(u.id);
+  h.rooms.add(r);
+  if (u.party) u.party.ready = [u.party.leader];
+  h.assign(u, r);
   h.social();
   return true;
 }
@@ -7636,7 +8187,8 @@ var Citizen = class {
       moving: this.walking,
       guild: this.guild?.name || "",
       title: titleOf(this.p),
-      crime: this.p.counts.crime
+      crime: this.p.counts.crime,
+      aura: this.p.counts.wisp && this.p.prefs.aura || void 0
     };
   }
 };
@@ -8111,7 +8663,7 @@ var Hub = class {
     records(this, u);
   }
   custom(u, d, op) {
-    return law(this, u, d) || outdoors(this, u, d, op) || fate(this, u, d, op) || guide(this, u, d, op);
+    return riftAction(this, u, d) || law(this, u, d) || outdoors(this, u, d, op) || fate(this, u, d, op) || guide(this, u, d, op);
   }
   dispatch(l, d) {
     if (!l.accept(d)) return;
@@ -8342,10 +8894,10 @@ var Hub = class {
     for (const r of this.rooms) {
       for (const m of r.messages) this.online.get(m.id)?.note(m.text);
       for (const id of r.dirty) this.refresh(id);
-      for (const p of r.players.values()) {
+      r.sendFrames((p) => {
         const u = this.online.get(p.id);
         if (u?.link) u.send({ t: "frame", f: r.snapshot(p) });
-      }
+      });
       r.clearEvents();
     }
   }
@@ -8367,8 +8919,8 @@ var import_node_crypto7 = require("node:crypto");
 var ips = Object.entries((0, import_node_os.networkInterfaces)()).flatMap(([name, arr]) => (arr || []).filter((n) => n.family === "IPv4" && localIp(n.address)).map((n) => ({ ...n, name })));
 var pick = ips.find((i) => i.address === process.env.WJ_HOST) || ips.find((i) => /wlan|wi-?fi|无线/i.test(i.name)) || ips.find((i) => !i.internal && !/virtual|docker|wsl|hyper|vethernet/i.test(i.name)) || ips.find((i) => i.internal);
 if (!pick || process.env.WJ_HOST && pick.address !== process.env.WJ_HOST) throw Error("指定的局域网 IP 不在本机");
-var base = (0, import_node_path2.resolve)(__dirname, "..");
-var root = (0, import_node_path2.resolve)(process.env.WJ_DATA || (0, import_node_path2.join)(base, "data"));
+var base2 = (0, import_node_path2.resolve)(__dirname, "..");
+var root = (0, import_node_path2.resolve)(process.env.WJ_DATA || (0, import_node_path2.join)(base2, "data"));
 var port = Number(process.env.WJ_PORT || 8080);
 var host = pick.address;
 (0, import_node_fs2.mkdirSync)(root, { recursive: true });
@@ -8381,7 +8933,7 @@ try {
 }
 var db = new Store((0, import_node_path2.join)(root, "wanjie.sqlite"));
 var hub = new Hub(db);
-var server = network(hub, host, port, (0, import_node_path2.join)(base, "public"), pick.netmask);
+var server = network(hub, host, port, (0, import_node_path2.join)(base2, "public"), pick.netmask);
 async function launch() {
   const address = await server.start();
   const channel = (0, import_node_crypto7.randomUUID)(), signal = (0, import_node_path2.join)(root, channel + ".stop");

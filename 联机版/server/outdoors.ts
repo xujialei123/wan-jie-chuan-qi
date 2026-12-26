@@ -10,11 +10,12 @@ import {provinces,cities,spawnSite,tileKey,perTown} from '../shared/world.ts'
 import {dist} from '../shared/ground.ts'
 import {names} from '../shared/loot.ts'
 import {grade} from './drops.ts'
+import {rifts,riftKey} from '../shared/rifts.ts'
 
 export class Wild extends Battle{
  slots=new Map<Mob,number>()
  timers=new Map<number,number>()
- constructor(readonly hub:Hub,zone:number,mode:'field'|'hunt'='field'){
+ constructor(readonly hub:Hub,zone:number,mode:'field'|'hunt'|'rift'='field'){
   super(hub.db,mode,zone,0,[])
   const entries=this.store.all<{nest:number,deadline:number}>('SELECT nest,deadline FROM respawns WHERE zone=?',this.spawnKey)
   for(const a of entries)this.timers.set(a.nest,a.deadline)
@@ -22,8 +23,8 @@ export class Wild extends Battle{
   this.region.nests.forEach((v,i)=>{if(!this.timers.has(i))this.appear(i)})
   this.refresh(Date.now())
  }
- get region(){return provinces[this.zone]}
- get spawnKey(){return this.zone+(this.mode==='hunt'?100:0)}
+ get region(){return this.mode==='rift'?rifts[this.zone]:provinces[this.zone]}
+ get spawnKey(){return this.mode==='rift'?riftKey(this.zone):this.zone+(this.mode==='hunt'?100:0)}
  appear(slot:number){
   const n=this.region.nests[slot]
   const e=new Mob(this.nextId(),n.i,n.x,n.y,this.region.hp)

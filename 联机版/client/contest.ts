@@ -10,7 +10,8 @@ import {lineV,scroll,stamp,clock} from './common.ts'
 const clockNow=()=>Date.now()+s.offsetTime
 const leftSafe=()=>Math.max(0,Math.ceil(((s.p!.counts.safeLootUntil||0)-clockNow())/1000))
 function leaveHistory(){
- if(s.slot>0){const place=s.slot;open('hunt');s.index=place}
+ if(s.slot>=10){const place=s.slot-10;open('rift');s.index=place}
+ else if(s.slot>0){const place=s.slot;open('hunt');s.index=place}
  else close()
 }
 export function riskMessage(free:boolean){

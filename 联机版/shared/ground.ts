@@ -33,15 +33,15 @@ export function segment(a: Pt, b: Pt, p: Pt) {
     ),
   );
 }
-export function terrain(pillars: Body[]){
+export function terrain(pillars: Body[],bounds={left:155,right:1765,minY:268,maxY:1582}){
 const clear = (a: Pt, b: Pt, r = 0) =>
   pillars.every((p) => segment(a, b, p) >= p.r + r - 0.001);
 function valid(a: Pt, r: number) {
   return (
-    a.x >= 155 + r &&
-    a.x <= 1765 - r &&
-    a.y >= 268 + r &&
-    a.y <= 1582 - r &&
+    a.x >= bounds.left + r &&
+    a.x <= bounds.right - r &&
+    a.y >= bounds.minY + r &&
+    a.y <= bounds.maxY - r &&
     clear(a, a, r)
   );
 }
@@ -111,7 +111,7 @@ function seek(a: Body, b: Pt) {
   }
   return dir(a, way);
 }
-return {clear,move,seek,valid,pillars}
+return {clear,move,seek,valid,pillars,bounds}
 }
 export const standard=terrain(pillars)
 export const {clear,move,seek,valid}=standard

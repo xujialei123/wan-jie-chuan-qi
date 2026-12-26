@@ -2,6 +2,7 @@ import {records,fate} from './fates.ts'
 import {Scribe,guide} from './guide.ts'
 import {challenge,canChallenge,enlistWar,findWar,matches} from './arena.ts'
 import {outdoors,atlas} from './outdoors.ts'
+import {riftAction} from './rift.ts'
 import {law} from './contest.ts'
 import {randomInt} from "node:crypto"
 import {Store} from "./store.ts"
@@ -150,7 +151,7 @@ export class Hub{
  canChallenge(a:Citizen,b:Citizen,k:'duel'|'war'){canChallenge(this,a,b,k)}
  challenge(a:Citizen,b:Citizen,k:'duel'|'war'){challenge(this,a,b,k)}
  extras(u:Citizen){records(this,u)}
- custom(u:Citizen,d:Data,op:string):boolean{return law(this,u,d)||outdoors(this,u,d,op)||fate(this,u,d,op)||guide(this,u,d,op)}
+ custom(u:Citizen,d:Data,op:string):boolean{return riftAction(this,u,d)||law(this,u,d)||outdoors(this,u,d,op)||fate(this,u,d,op)||guide(this,u,d,op)}
  dispatch(l:Link,d:Data){
   if(!l.accept(d))return
   const t=d.t
@@ -295,10 +296,10 @@ export class Hub{
   for(const r of this.rooms){
    for(const m of r.messages)this.online.get(m.id)?.note(m.text)
    for(const id of r.dirty)this.refresh(id)
-   for(const p of r.players.values()){
+   r.sendFrames(p=>{
     const u=this.online.get(p.id)
     if(u?.link)u.send({t:'frame',f:r.snapshot(p)})
-   }
+   })
    r.clearEvents()
   }
  }

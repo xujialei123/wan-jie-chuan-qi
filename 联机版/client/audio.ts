@@ -134,7 +134,8 @@ function packet(f:BattleFrame){
   if(!(enemy.i===7||enemy.i>=11)||!enemy.cast||!s.hero||dist(s.hero,enemy)>835)continue
   warning.add(enemy.id)
   if(warnings.has(enemy.id))continue
-  if(enemy.cast.kind==='tide')play('tide',.42,.86)
+  if(enemy.cast.kind==='ritual')play(enemy.i===15?'roar':enemy.i===16?'tide':'knell',.46,.82)
+  else if(enemy.cast.kind==='tide')play('tide',.42,.86)
   else if(['rush','nova'].includes(enemy.cast.kind))play('roar',.42,enemy.i===7?1:.8,(enemy.x-s.hero.x)/690)
  }
  warnings=warning

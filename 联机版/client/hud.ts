@@ -1,4 +1,6 @@
 import {c,now,pi,oval,light,gem,path,text,fade,rect,box,cream,gold,red,jade,pale,hit,bar,image,left,top,scale,popup,motes,orb,btn,icon,backdrop,plate,reset,rule,tile} from './art.ts'
+import {riteHud} from './rift.ts'
+import {rifts} from '../shared/rifts.ts'
 import {dangerHud} from './contest.ts'
 import {s,send,press,open,stop,close} from './state.ts'
 import {dist,clamp,chest,pillars} from '../shared/ground.ts'
@@ -55,6 +57,7 @@ function map(f:BattleFrame,p:Entity){
  const here=(a:{x:number,y:number})=>[x+a.x*w/1920,y+a.y*h/1800] as const
  for(const a of layout(f.mode,f.zone).pillars){const [u,v]=here(a);oval(u,v,4,'#050d12',gold)}
  if(['field','hunt'].includes(f.mode))provinces[f.zone].mines.forEach((a,i)=>{if(canGather(f.zone,i)){const [u,v]=here(a);gem(u,v,3.8,'#ffff94')}})
+ if(f.rite)for(const i of f.rite.active){const [u,v]=here(rifts[f.zone].points[i]);gem(u,v,8,jade)}
  if(f.chest){const [u,v]=here(chest);gem(u,v,5,gold)}
  for(const a of f.points){
   const [u,v]=here(a)
@@ -102,6 +105,7 @@ function topRow(f:BattleFrame,p:Entity){
  }else orb(1025,50,27,28,'回城',backHome)
  map(f,p)
  if(f.danger)dangerHud(f)
+ if(f.rite)riteHud(f,p)
  if(isArena(f.mode))arenaStatus(f,p)
  if(f.mode==='trial'){
   popup(1136,183,248,'第 '+(f.phase+1)+' / 3 波   '+clock(f.elapsed),cream,18)
@@ -172,7 +176,7 @@ export function hud(){
   if(f.mayRevive&&!f.rescue)button(p,6)
   if(f.rescue>0){
    popup(640,514,354,'正在救援，请勿移动',jade)
-   bar(484,546,312,15,1-f.rescue/1.5,'#61c1a8')
+   bar(484,546,312,15,1-f.rescue/(s.p!.counts.lore?1:1.5),'#61c1a8')
   }
   if(!['duel','war'].includes(f.mode))harvest(f,p)
  }else{

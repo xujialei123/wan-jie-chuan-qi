@@ -10,6 +10,12 @@ export function restore(w:Battle,healer:Player,u:Unit,v:number){
  const n=Math.max(0,Math.min(u.max-u.hp,Math.round(v)))
  if(!n)return
  u.hp+=n;healer.totals.healed+=n
+ if(u.wounds>0){
+  const boss=w.mobs.find(e=>e.id===u.woundedBy&&e.hp&&e.alerted)
+  const credit=Math.min(n,u.wounds)
+  u.wounds-=credit
+  if(boss&&u!==healer&&u.camp===healer.camp)w.credit(healer,boss,credit*1.25,true)
+ }
  w.text(u,'+'+n,'#83ffbd')
  for(const e of w.mobs)if(e.alerted&&dist(e,healer)<580){
   e.threat(healer,n*.4);e.contributed.add(healer.id)
@@ -17,7 +23,8 @@ export function restore(w:Battle,healer:Player,u:Unit,v:number){
 }
 export function giveShield(w:Battle,healer:Player,u:Unit,hp:number,duration=5){
  if(!u.hp)return
- u.shield=Math.max(u.shield,Math.round(hp));u.ward=Math.max(u.ward,duration)
+ if(hp>u.shield){u.shield=Math.round(hp);u.shielder=healer.id}
+ u.ward=Math.max(u.ward,duration)
  w.fx('ward',u,'#9bffdc',55,.46)
  for(const e of w.mobs)if(e.alerted&&dist(u,e)<500)e.contributed.add(healer.id)
 }
@@ -33,6 +40,15 @@ function lose(w:Battle,t:Unit,base:number,source:Unit,knock=false,style='',color
  let n=Math.max(1,Math.round(base)),taken=Math.min(t.shield,n)
  t.shield-=taken;n-=taken
  const actual=Math.min(t.hp,n)
+ if(w.mode==='rift'){
+  if(source instanceof Mob&&source.boss){
+   if(t.woundedBy!==source.id){t.wounds=0;t.woundedBy=source.id}
+   t.wounds+=actual
+   if(t instanceof Player&&actual&&t.commandUntil>w.elapsed)w.credit(t,source,actual*.32,true)
+   const guard=w.players.get(t.shielder)
+   if(taken&&guard&&guard.camp===t.camp)w.credit(guard,source,taken,true)
+  }else if(source instanceof Player&&t instanceof Mob&&actual)w.credit(source,t,actual,false)
+ }
  if(t instanceof Player)t.totals.absorbed+=taken
  if(actual<=0){w.text(t,'格挡','#acfffc');return 0}
  t.hp-=actual;t.flash=.115

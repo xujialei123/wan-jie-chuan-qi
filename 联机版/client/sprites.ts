@@ -1,4 +1,4 @@
-import {c,oval,gem,gold,picture,now,pi} from './art.ts'
+import {c,oval,gem,light,gold,picture,now,pi} from './art.ts'
 import {mythOrder,tales} from '../shared/bestiary.ts'
 
 export function portrait(job:number,x:number,y:number,r:number,selected=false){
@@ -15,9 +15,10 @@ export function portrait(job:number,x:number,y:number,r:number,selected=false){
  if(selected){gem(x,y+r+5,7);gem(x,y-r-5,6)}
 }
 export function deity(id:number,x:number,y:number,w:number,h=w){
- const k=mythOrder.indexOf(id),im=picture('deities')
+ const deep=id>=16
+ const k=deep?id-16:mythOrder.indexOf(id),im=picture(deep?'deepfaces':'deities')
  if(k===-1||!im)return
- const n=im.width/3,m=im.height/2,pad=7
+ const n=im.width/(deep?2:3),m=im.height/(deep?1:2),pad=7
  const sw=Math.min(n,m*w/h)-2*pad,sh=Math.min(m,n*h/w)-2*pad
  c.drawImage(im,k%3*n+(n-sw)/2,Math.floor(k/3)*m+(m-sh)/2,sw,sh,x,y,w,h)
 }
@@ -98,12 +99,25 @@ export function sprite(key:Sheet,i:number,x:number,y:number,w:number,face=-1){
  }
  c.drawImage(im,a*m,b*m,sw*m,sh*m,-w/2,-w*sh/sw,w,w*sh/sw);c.restore()
 }
-type SocialPose={job:number,face:number,moving:boolean,id:number,stun?:number,hp?:number,dash?:number,wind?:number,skill?:number,pose?:number,air?:number}
+function swarm(t:number,near:boolean){
+ for(let i=0;i<5;i++){
+  const a=t*1.9+i*pi*.4,x=52*Math.cos(a),y=-33+16*Math.sin(a)-12*Math.sin(a*1.7)
+  if((Math.sin(a)>0)!==near)continue
+  for(let j=1;j<=6;j++)oval(52*Math.cos(a-j*.049),-33+16*Math.sin(a-j*.049)-12*Math.sin((a-j*.049)*1.7),2-j*.25,'#9bfffcac')
+  light(x,y,13,'#43e6ffbd')
+  c.save();c.translate(x,y);c.rotate(Math.sin(a)*.5)
+  const h=2+3*Math.abs(Math.sin(t*12+i))
+  for(const k of [-1,1])oval(k*3,-1,2.4,'#a5eaff','',0,h)
+  oval(0,0,1.8,'#ffffb3');c.restore()
+ }
+}
+type SocialPose={job:number,face:number,moving:boolean,id:number,stun?:number,hp?:number,dash?:number,wind?:number,skill?:number,pose?:number,air?:number,aura?:boolean}
 export function adventurer(p:SocialPose,x:number,y:number,size=1,t=now){
  const stride=Math.sin(t*15+p.id),lift=p.air?Math.sin(p.air/.38*pi)*53:0
  const down=p.hp===0||p.stun,casting=p.wind||p.pose
  const job=p.job
  c.save();c.translate(x,y-lift-(p.moving?Math.abs(stride)*6:Math.sin(t*2.7+p.id)*1.3));c.scale(size,size)
+ if(p.aura&&!down)swarm(t,false)
  if(!down&&!p.dash&&!casting&&!p.moving){
   sprite('ready',job,0,5,121,p.face)
  }else if(p.moving&&!down&&!p.dash&&!casting&&stride>.67){
@@ -114,12 +128,41 @@ export function adventurer(p:SocialPose,x:number,y:number,size=1,t=now){
  }else if(down||p.dash||(p.moving&&!casting&&stride>0)){
   sprite(job>3?'legacyStep':'steps',((job-1)%3)*3+(down?2:p.dash?1:0),0,8,124,p.face)
  }else sprite(job>3?'legacyCast':'casts',((job-1)%3)*3+(casting?p.skill?2:1:0),0,8,128,p.face)
+ if(p.aura&&!down)swarm(t,true)
  c.restore()
 }
-const sizes=[85,94,98,107,94,140,142,238,124,111,144,252,226,254,233]
+const sizes=[85,94,98,107,94,140,142,238,124,111,144,252,226,254,233,264,298,231]
+function ancient(i:number,act:number,x:number,y:number,width:number,face:number){
+ const im=picture('calamities')
+ if(!im)return
+ const row=i-15,col=act===3?2:act?1:0
+ const [u,v,w,h]=[
+  [0,0,418,387],[418,0,402,387],[820,0,434,387],
+  [0,395,406,376],[369,398,463,380],[830,450,424,321],
+  [0,772,380,460],[371,779,488,453],[829,837,425,402]
+ ][row*3+col]
+ const m=width/[408,413,388][row]
+ const ax=row===2&&col===1?238:w*.5
+ c.save();c.translate(x,y);c.scale(face>0?-m:m,m);c.translate(-u-ax,-v-h+19)
+ if(row&&col<2){
+  const seam=row===1?[[365,v],[367,580],[388,623],[413,673],[415,v+h]]:[[368,v],[364,932],[395,992],[390,v+h]]
+  const edge=col===0?0:row===1?830:860
+  c.beginPath();c.moveTo(edge,v)
+  for(const [a,b] of seam)c.lineTo(a,b)
+  if(row===2&&col===1){c.lineTo(811,1231);c.lineTo(857,1120)}
+  else c.lineTo(edge,v+h)
+  c.closePath();c.clip()
+ }
+ if(row===2&&col===2){
+  c.beginPath();c.moveTo(871,837);c.lineTo(863,1116);c.lineTo(823,1240);c.lineTo(1254,1240);c.lineTo(1254,837);c.clip()
+ }
+ c.drawImage(im,u,v,w,h,u,v,w,h)
+ c.restore()
+}
 export const mobWidth=(i:number)=>sizes[i]||98
 export function monster(i:number,x:number,y:number,w=mobWidth(i),face=-1,act=0){
- if(i>=12)sprite('guardians',(i-12)*3+(act===3?2:act?1:0),x,y,w,face)
+ if(i>=15)ancient(i,act,x,y,w,face)
+ else if(i>=12)sprite('guardians',(i-12)*3+(act===3?2:act?1:0),x,y,w,face)
  else if(i===-3)sprite('props',5,x,y,w)
  else if(i===-2)sprite('units',0,x,y,w,face)
  else if(i===-4)sprite(act?'ascendMotion':'ready',8,x,y,w*.87,face)

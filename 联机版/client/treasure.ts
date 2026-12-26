@@ -13,7 +13,7 @@ const tone=(sku:string)=>{
  return t.gear?colors[t.q]:sku==='jade'?'#86ffe9':'#f3d9a1'
 }
 function beam(x:number,y:number,tier:number,col:string,t:number,rich:boolean){
- const h=([31,52,112,192][tier])*(1+Math.sin(4*t)*.045),r=9+2*tier
+ const h=([31,52,112,192,238][tier])*(1+Math.sin(4*t)*.045),r=9+2*tier
  c.save();c.globalCompositeOperation='lighter'
  light(x,y-8,43+tier*15,col+'81',.43)
  fade(x-r,y-h,r*2,h,[col+'00',col+'16',col+'a2'],true)
@@ -24,6 +24,7 @@ function beam(x:number,y:number,tier:number,col:string,t:number,rich:boolean){
    const u=x+Math.sin(6*k+j*3)*r*1.7
    oval(u,y-h*k,1.9,col+'ac','',0,4)
   }
+  if(tier===4)rune(8,x,y-59,168+Math.sin(5*t)*9,0,.68)
   if(tier===3)rune(12,x,y-h*.28,131+Math.sin(4*t)*10,0,.4)
   if(tier>=2)shine(x,y-h*.62,10+Math.sin(3*t)*6,col,t)
  }
@@ -47,7 +48,7 @@ export function flying(f:Visual,k:number,rich:boolean){
   const b=Math.max(0,t-.11)
   path([[x+dx*b,y+dy*b-z*Math.sin(pi*b)-(1-b)*37-r*.65],[u,v]],colour+'8f',3+f.r)
  }
- if(rich&&f.r===4)rune(12,u,v-26,92+Math.sin(pi*k)*69,0,.8)
+ if(rich&&f.r>=4)rune(12,u,v-26,92+Math.sin(pi*k)*69,0,.8)
  light(u,v,r*3.4,colour+'8e')
  c.save();c.translate(u,v);c.rotate(theta);icon(item.icon,0,0,r*(.49+.51*Math.min(1,k*5)),colour);c.restore()
  if(rich&&k>.64)cascade(x+dx,y+dy,5+f.r*3,32+f.r*18,colour,(k-.64)/.36,26)
@@ -80,7 +81,7 @@ export function groundDrops(zoom:number,ox:number,oy:number){
  }
 }
 export function rareNotice(){
- const a=[...s.fx].reverse().find(v=>v.type==='loot'&&v.r>=3&&now-v.born<2.1)
+ const a=s.fx.filter(v=>v.type==='loot'&&v.r>=3&&now-v.born<2.1).sort((a,b)=>b.r-a.r||b.born-a.born)[0]
  if(!a)return
  const k=now-a.born
  c.save();c.globalAlpha=clamp(Math.min(k*5,(2.1-k)*2),0,1)
@@ -89,7 +90,7 @@ export function rareNotice(){
  fade(389,y-35,509,71,['#0d1d2900','#121b25dd','#1e2025f5','#121b25df','#0d1d2900'])
  light(642,y,173,col+'45',.24)
  rule(456,y+33,366,col);rule(456,y-34,366,col)
- if(s.p!.prefs.fx&&t.q===3)rune(6,525,y,111,now,.55)
+ if(s.p!.prefs.fx&&t.q>=3)rune(6,525,y,111,now,.55)
  icon(t.icon,525,y,26,col)
  text(quality[t.q]+' · '+t.name,683,y,28,col,'center',true,248)
  if(s.p!.prefs.fx)shine(528,y,11+Math.sin(now*6)*8,col,now)

@@ -9,6 +9,7 @@ export const pos=(a:Pt):Pt=>({x:a.x,y:a.y})
 export type Swing={slot:number,target?:Unit,aim:Pt,point:Pt,t:number}
 export class Unit{
  job=-1;moving=false;face=1;shield=0;hp:number;ward=0;immune=0;flash=0;stun=0;pose=0;air=0;dash=0;breakTime=0;skill=0;mark=0
+ shielder=0;wounds=0;woundedBy=0
  cast?:Cast;charge=0;cd=.42;revive=0;slow=false
  owner=0;offline=false;guild=""
  constructor(public id:number,public name:string,public i:number,public x:number,public y:number,public r:number,public max:number,public camp:number){
@@ -34,7 +35,7 @@ export class Player extends Unit{
  stats:Stats;profile:Profile;aff=new Set<number>();timer=0;grace=0;recover=0;cold=[0,0,0,0,0];move={x:0,y:0};force={x:0,y:0};held=false;
  lock=0;pending=-1;until=0;swing?:Swing;companion?:Pet;inputAt=0;cut=0;drain=0;stealTime=0;speed=0;rage=0;reflect=0;lightning=0;spirit=0;heart=0;
  saveTarget=0;saveTime=0;resurrected=false;offlineAt=0;tonic=0;past:(Pt&{hp:number})[]=[]
- nextMsg=0;pickAfter=0;idleSince=0;arrived=0
+ nextMsg=0;pickAfter=0;idleSince=0;arrived=0;commandUntil=0
  totals:FighterInfo={damage:0,healed:0,absorbed:0,dodges:0,rescues:0,slain:0,downs:0}
  constructor(p:Profile,where:Pt,camp:number,readonly normalized=false){
   super(p.id,p.name,-1,where.x,where.y,21,1,camp)
@@ -60,6 +61,7 @@ export class Player extends Unit{
  }
  snap(){
   const a=super.snap()
+  if(this.profile.counts.wisp&&this.profile.prefs.aura)a.aura=true
   if(this.swing)a.wind=this.swing.t
   a.skill=this.skill
   return a
