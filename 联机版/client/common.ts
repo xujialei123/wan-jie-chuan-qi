@@ -63,4 +63,4 @@ export function stamp(ms:number){
  const d=new Date(ms)
  return [d.getMonth()+1,d.getDate()].join('/')+' '+[d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':')
 }
-export const statusLabel=(mode:string)=>({town:'城镇',trial:'秘境',field:'野外',duel:'切磋',war:'公会战'}[mode]||mode)
+export const statusLabel=(mode:string)=>({town:'城镇',trial:'秘境',field:'野外',hunt:'争夺区',duel:'切磋',war:'公会战'}[mode]||mode)

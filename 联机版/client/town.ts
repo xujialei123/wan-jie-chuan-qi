@@ -12,13 +12,14 @@ export {cities,scenes}
 import {hints} from './stories.ts'
 import {showMap} from './atlas.ts'
 import {weather} from './lightfx.ts'
+import {nameColor} from '../shared/outlaw.ts'
 import {locals} from './residents.ts'
 export function userPanel(inBattle=false){
  const p=s.p!,j=career(p),v=level(p.xp),q=s.hero
  const u=v===60?1:(p.xp-expAt(v))/(expAt(v+1)-expAt(v))
  fade(-left/scale,-top/scale,391+left/scale,123+top/scale,['#031421d9','#031421dd','#0314219a','#03142100'])
  portrait(j,67,61,44,true)
- text(p.name,126,37,25,cream,'left',true,165)
+ text(p.name,126,37,25,nameColor(p.counts.crime),'left',true,165)
  text(v+' 级',330,37,19,gold,'right',true,58)
  if(inBattle&&q){
   bar(128,58,200,21,q.hp/q.max,'#c74333')
@@ -72,7 +73,7 @@ function heroTown(){
   adventurer(h,x,y,sz)
   const ty=y-134*sz
   if(h.guild||h.title)popup(x,ty-26,168,h.title||'「'+h.guild+'」',h.title?gold:jade,16)
-  popup(x,ty,Math.min(230,h.name.length*21+57),h.name,self?gold:cream,19)
+  popup(x,ty,Math.min(230,h.name.length*21+57),h.name,h.crime?nameColor(h.crime):self?gold:cream,19)
   if(!self)hit(x-44,y-130*sz,88,149*sz,'交谈·'+h.name,()=>{open('people');s.targetId=h.id})
  }
 }

@@ -23,6 +23,7 @@ import {inheritance} from './inheritance.ts'
 import {reports} from './arena.ts'
 import {bestiary} from './bestiary.ts'
 import {notebook,talk} from './residents.ts'
+import {hunt,pkHistory,exposure} from './contest.ts'
 function scene(){
  if(!s.p)entrance()
  else if(s.frame){landscape();hud()}
@@ -49,13 +50,18 @@ function scene(){
  if(s.p&&s.page==='bestiary')bestiary()
  if(s.p&&s.page==='notebook')notebook()
  if(s.p&&s.page==='talk')talk()
+ if(s.p&&s.page==='hunt')hunt()
+ if(s.p&&s.page==='pkHistory')pkHistory()
+ if(s.p&&s.page==='exposure')exposure()
  if(!s.hello||s.mismatch||ready()!==loginArt.length||failed())loading()
  if(s.p)pending()
  if(s.alert)confirmation()
  s.notes=s.notes.filter(a=>now-a.at<2.8)
  s.notes.forEach((v,i)=>{
   c.save();c.globalAlpha=Math.min(1,3*(2.8-now+v.at))
-  popup(640,128+i*43,Math.max(300,v.text.length*21+106),v.text,v.bad?red:cream,21);c.restore()
+  const battle=!!s.frame?.danger&&!s.page
+  const width=Math.min(battle?591:925,Math.max(300,v.text.length*21+106))
+  popup(battle?542:640,(battle?462:128)+i*43,width,v.text,v.bad?red:cream,21);c.restore()
  })
  if(innerHeight>innerWidth&&!typing()){
   reset();backdrop('#061a27e6')
@@ -67,7 +73,7 @@ function draw(){
  const t=getTime()
  begin(t);movement();scene();finish()
  if(testing)canvas.dataset.scene=JSON.stringify({page:s.page,id:s.id,room:s.frame?.mode||'',loc:s.location,
-  ready:s.hello,name:s.p?.name,players:s.town.length,notice:s.notes.map(m=>m.text),version})
+  ready:s.hello,lock:s.frame?.danger?.lock,name:s.p?.name,players:s.town.length,notice:s.notes.map(m=>m.text),version})
  requestAnimationFrame(draw)
 }
 const resize=()=>fit(s.p?.prefs.hd)

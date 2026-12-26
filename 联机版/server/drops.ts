@@ -36,6 +36,7 @@ export class DropBoard{
     const type=grade(enemy)
     counted(p,'kills');counted(p,'dailyKills');counted(p,'mob'+enemy)
     if(type==='boss'){counted(p,'boss');if(world)counted(p,'world')}
+    if(p.counts.crime>0)p.counts.crime=Math.max(0,p.counts.crime-(type==='boss'?15:type==='elite'?4:1))
     p.xp+=(type==='boss'?92:type==='elite'?30:12)*(1+(hard||0))
    }
    if(meta.chest)counted(p,'chests')
@@ -49,11 +50,14 @@ export class DropBoard{
    }
    return {来源:enemy===undefined?'宝匣':names[enemy],掉落:prizes}
   })
+  this.attach(owner,created)
+  return {p,created}
+ }
+ attach(owner:number,created:Drop[]){
   if(created.length){
    const pile=this.for(owner)
    pile.push(...created);this.piles.set(owner,pile)
   }
-  return {p,created}
  }
  pick(owner:number,from:Pt,mode:'one'|'batch'|'auto'|'settled',uid?:string){
   const pile=this.for(owner)

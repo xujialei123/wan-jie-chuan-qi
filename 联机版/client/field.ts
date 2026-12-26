@@ -13,6 +13,8 @@ import {weather,rune} from './lightfx.ts'
 import {particles} from './effects.ts'
 import {bannerPoint} from './arena.ts'
 import {banners} from '../shared/arena.ts'
+import {chooseTarget} from './contest.ts'
+import {nameColor} from '../shared/outlaw.ts'
 import {tales} from '../shared/bestiary.ts'
 
 export const boss=(i:number)=>i===7||i>=11
@@ -96,12 +98,12 @@ function creature(a:Entity,p:Entity,t:number){
   const g=now*5+q*2*pi/3
   shine(x+23*Math.cos(g),above+23+10*Math.sin(g),9,gold,g)
  }
- const color=friend?self?gold:jade:big?'#ffd478':'#ffb199'
+ const color=a.crime?nameColor(a.crime):friend?self?gold:jade:big?'#ffd478':'#ffb199'
  if(big&&a.hp&&dist(a,p)<1080){
   if(a.breakTime)popup(x,Math.max(above,oy+128),138,'破 绽',jade,19)
- }else if(!self||!a.hp||a.offline){
+ }else if(!self||!a.hp||a.offline||a.crime){
   if(isHero||a.hp>0){
-   const label=a.name+(a.offline?' · 断线':!a.hp?' · 倒地':a.breakTime?' · 破绽':a.mark?' · 月痕':'')
+   const label=(a.open&&!a.safe?'战 · ':'')+a.name+(a.offline?' · 断线':!a.hp?' · 倒地':a.safe?' · 护':a.breakTime?' · 破绽':a.mark?' · 月痕':'')
    popup(x,above-15,Math.min(218,Math.max(95,label.length*19+34)),label,color,isHero||big?18:16)
   }
   if(a.hp>0)bar(x-w*.35,above+1,w*.7,6,a.hp/a.max,friend?'#55bea1':'#c74734')
@@ -109,10 +111,10 @@ function creature(a:Entity,p:Entity,t:number){
   bar(x-34,above+1,68,6,a.hp/a.max,'#56bea3')
   gem(x,above-11,6,jade)
  }
- if(!friend&&a.hp>0)hot(x-w*.46,y-w*.88,w*.92,w*.93,'目标·'+a.name,()=>press(5,a.id))
+ if(!friend&&a.hp>0)hot(x-w*.46,y-w*.88,w*.92,w*.93,'目标·'+a.name,()=>chooseTarget(a))
 }
 function deposits(f:BattleFrame,p:Entity){
- if(f.mode!=='field')return
+ if(!['field','hunt'].includes(f.mode))return
  provinces[f.zone].mines.forEach((v,i)=>{
   if(!canGather(f.zone,i))return
   const d=dist(v,p),near=d<146,col=near?jade:gold,t=describe(v.k)
@@ -154,7 +156,7 @@ export function landscape(){
    oy=clamp((p.y+q.y)*.3-399/zoom,0,1080-720/zoom)
   }
  }
- const climate=f.mode==='field'?f.zone:f.mode==='war'?4:f.mode==='trial'&&f.zone===1?2:1
+ const climate=['field','hunt'].includes(f.mode)?f.zone:f.mode==='war'?4:f.mode==='trial'&&f.zone===1?2:1
  const rich=s.p!.prefs.fx
  if(rich&&!f.paused){
   const impact=s.fx.find(v=>v.type==='crash'&&now-v.born<.23&&dist(v,p)<620)

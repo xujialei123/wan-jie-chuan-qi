@@ -79,8 +79,10 @@ function account(){
 export function backHome(){
  const f=s.frame;if(!f)return
  if(f.outcome)return send('home')
+ if(f.danger?.lock&&s.hero?.hp)return tell('仍在交战，'+f.danger.lock+' 秒后可回城')
+ if(f.danger)return ask('撤出争夺区','返回安全区，战斗状态结束。\n未拾取的个人战利品由驿站代收。','确认撤出',()=>send('home'))
  if(f.mode==='war'||f.mode==='duel')return ask('退出竞技','主动撤离按负场记录，无法再次加入本局。\n不会扣除装备或灵石。','确认撤离',()=>send('home'))
- const line=f.mode==='trial'?'本次挑战不计通关。':f.mode==='field'?'离开野外，返回出发地。':'提前离场将计为退出战斗。'
+ const line=f.mode==='trial'?'本次挑战不计通关。':['field','hunt'].includes(f.mode)?'离开野外，返回出发地。':'提前离场将计为退出战斗。'
  ask('返回城镇',line+'\n留在地上的个人掉落由驿站代收。','返回城镇',()=>send('home'))
 }
 export function settings(){

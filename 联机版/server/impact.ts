@@ -58,7 +58,8 @@ export function monsterHurt(w:Battle,e:Mob,t:Unit,power:number,knock=false){
  lose(w,t,v,e,knock,'−')
 }
 export function strike(w:Battle,p:Player,t:Unit,m:number,pet?:Pet,secondary=false){
- if(!t.hp||!p.hp||t.camp===p.camp||evade(w,t))return
+ if(!t.hp||!p.hp||!w.mayStrike(p,t,pet)||evade(w,t))return
+ w.contact(p,t)
  const s=p.stats,mob=t instanceof Mob?t:null
  const critical=!pet&&!secondary&&(chance()*100<s.crit||p.reflect>=2)
  if(critical)p.reflect=0
@@ -77,7 +78,8 @@ export function strike(w:Battle,p:Player,t:Unit,m:number,pet?:Pet,secondary=fals
  if(mob){
   mob.contributed.add(p.id);mob.lastHit=w.elapsed;mob.threat(pet||p,raw)
  }
- const done=lose(w,t,(raw+cut)*(w.versus?.72:1),p,false,(critical?'暴 ':'')+(cut?'斩 ':''),critical?'#ffd558':pet?'#abf7ea':'#fff8df')
+ const scale=w.versus ? .72 : w.contested&&!mob ? .68 : 1
+ const done=lose(w,t,(raw+cut)*scale,p,false,(critical?'暴 ':'')+(cut?'斩 ':''),critical?'#ffd558':pet?'#abf7ea':'#fff8df')
  p.totals.damage+=done
  if(!pet&&!secondary&&s.steal&&p.hp){
   const n=Math.floor(Math.min(p.max*.04-p.drain,Math.min(raw,done)*s.steal/100))

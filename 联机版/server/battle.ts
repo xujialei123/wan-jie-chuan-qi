@@ -40,6 +40,15 @@ export class Battle{
   if(mode==='trial'){this.spawn();this.countdown=ids.length>1?2.5:0;this.started=ids.length>1}
  }
  get versus(){return this.mode==='duel'||this.mode==='war'}
+ get wild(){return this.mode==='field'||this.mode==='hunt'}
+ get contested(){return this.mode==='hunt'}
+ mayLeave(_p:Player){return true}
+ mayStrike(p:Player,t:Unit,_pet?:Pet){
+  if(p.camp===t.camp||this.players.get(p.id)!==p)return false
+  if(t instanceof Mob)return !t.returning&&this.mobs.includes(t)
+  return this.versus&&(t instanceof Player?this.players.get(t.id)===t:this.players.get(t.owner)?.companion===t)
+ }
+ contact(_p:Player,_t:Unit){}
  nextId(){return --this.serial}
  add(id:number,camp=1,where?:Pt){
   check(!this.players.has(id),'已在同一地图')
@@ -47,7 +56,7 @@ export class Battle{
   const p=new Player(this.store.profile(id),where||{x:335+(x%2)*87,y:908+Math.ceil(x/2)*(x%2?174:-174)},camp,this.versus)
   this.players.set(id,p);p.arrived=this.elapsed
   this.privateFx.set(id,[])
-  if(p.job===3&&(this.partySize===1||this.mode==='field')){
+  if(p.job===3&&(this.partySize===1||this.wild)){
    const b={x:p.x,y:p.y,r:18};this.ground.move(b,unit(-.7,1),154)
    p.companion=new Pet(this.nextId(),p,-2,b)
   }
@@ -135,7 +144,7 @@ export class Battle{
   this.kills++;source.totals.slain++
   for(const p of this.players.values()){
    if(!this.eligible(p,a,source))continue
-   const result=this.board.award(p.id,String(a.id),a,loot(a.i,this.hard),{enemy:a.i,hard:this.hard,world:this.mode==='field'})
+   const result=this.board.award(p.id,String(a.id),a,loot(a.i,this.hard),{enemy:a.i,hard:this.hard,world:this.wild})
    this.sync(p,result.p)
    this.burst(p,a,result.created)
   }

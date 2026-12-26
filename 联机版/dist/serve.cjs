@@ -4127,7 +4127,7 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.8.0";
+var version = "0.9.0";
 
 // server/net.ts
 var import_node_net = require("node:net");
@@ -4368,6 +4368,15 @@ CREATE TABLE conflict_members(
  reason TEXT NOT NULL, details TEXT NOT NULL, PRIMARY KEY(id,owner)
 );
 CREATE INDEX arena_hero ON conflict_members(owner);
+`, `
+CREATE TABLE field_kills(
+ id TEXT PRIMARY KEY, winner INTEGER NOT NULL REFERENCES heroes,
+ fallen INTEGER NOT NULL REFERENCES heroes, land TEXT NOT NULL, crime INTEGER NOT NULL,
+ rate INTEGER NOT NULL, sku TEXT NOT NULL, origin TEXT NOT NULL, reason TEXT NOT NULL,
+ created INTEGER NOT NULL, CHECK(winner<>fallen)
+);
+CREATE INDEX field_wins ON field_kills(winner,created DESC);
+CREATE INDEX field_losses ON field_kills(fallen,created DESC);
 `];
 
 // server/store.ts
@@ -5279,8 +5288,9 @@ var provinces = [
 ];
 var fields = provinces.map((v) => terrain(v.obstacles));
 var lists = terrain([]);
+var openLand = (mode) => mode === "field" || mode === "hunt";
 function layout(mode, zone) {
-  return mode === "field" ? fields[zone] : mode === "duel" ? lists : standard;
+  return openLand(mode) ? fields[zone] : mode === "duel" ? lists : standard;
 }
 var tileKey = (zone, n) => "gather" + zone + "_" + n;
 var perTown = (loc) => "grant" + loc;
@@ -5623,6 +5633,7 @@ var DropBoard = class {
           counted(p2, "boss");
           if (world) counted(p2, "world");
         }
+        if (p2.counts.crime > 0) p2.counts.crime = Math.max(0, p2.counts.crime - (type === "boss" ? 15 : type === "elite" ? 4 : 1));
         p2.xp += (type === "boss" ? 92 : type === "elite" ? 30 : 12) * (1 + (hard || 0));
       }
       if (meta.chest) counted(p2, "chests");
@@ -5636,12 +5647,15 @@ var DropBoard = class {
       }
       return { 来源: enemy === void 0 ? "宝匣" : names[enemy], 掉落: prizes };
     });
+    this.attach(owner, created);
+    return { p, created };
+  }
+  attach(owner, created) {
     if (created.length) {
       const pile = this.for(owner);
       pile.push(...created);
       this.piles.set(owner, pile);
     }
-    return { p, created };
   }
   pick(owner, from, mode, uid) {
     const pile = this.for(owner);
@@ -5967,7 +5981,8 @@ function monsterHurt(w, e, t, power, knock = false) {
   lose(w, t, v, e, knock, "−");
 }
 function strike(w, p, t, m, pet, secondary = false) {
-  if (!t.hp || !p.hp || t.camp === p.camp || evade(w, t)) return;
+  if (!t.hp || !p.hp || !w.mayStrike(p, t, pet) || evade(w, t)) return;
+  w.contact(p, t);
   const s = p.stats, mob = t instanceof Mob ? t : null;
   const critical = !pet && !secondary && (chance() * 100 < s.crit || p.reflect >= 2);
   if (critical) p.reflect = 0;
@@ -5988,7 +6003,8 @@ function strike(w, p, t, m, pet, secondary = false) {
     mob.lastHit = w.elapsed;
     mob.threat(pet || p, raw);
   }
-  const done = lose(w, t, (raw + cut) * (w.versus ? 0.72 : 1), p, false, (critical ? "暴 " : "") + (cut ? "斩 " : ""), critical ? "#ffd558" : pet ? "#abf7ea" : "#fff8df");
+  const scale = w.versus ? 0.72 : w.contested && !mob ? 0.68 : 1;
+  const done = lose(w, t, (raw + cut) * scale, p, false, (critical ? "暴 " : "") + (cut ? "斩 " : ""), critical ? "#ffd558" : pet ? "#abf7ea" : "#fff8df");
   p.totals.damage += done;
   if (!pet && !secondary && s.steal && p.hp) {
     const n = Math.floor(Math.min(p.max * 0.04 - p.drain, Math.min(raw, done) * s.steal / 100));
@@ -6204,7 +6220,7 @@ function companion(w, a, p) {
   }
   a.buff -= tick;
   const target = w.target(p), d = dist(a, p);
-  const t = target && d < 430 && (target instanceof Mob ? target.alerted : true) ? target : p;
+  const t = target && w.mayStrike(p, target, a) && d < 430 && (target instanceof Mob ? target.alerted : true) ? target : p;
   const range = t === p ? 106 : a.i === -3 ? 285 : 104;
   if (dist(a, t) > range || !clear4(a, t)) {
     const u = seek4(a, t);
@@ -6275,8 +6291,8 @@ function mind(w, e) {
   if (w.frame % 60 === 0) for (const [id, n] of e.aggro) e.aggro.set(id, n * 0.74);
   const a = e.choose(victims);
   const d = dist(e, a);
-  if (d < (w.mode === "field" ? Math.min(aggro, 535) : aggro) || w.mode === "trial" && (w.elapsed > 32 || w.phase === 2)) e.alerted = true;
-  if (w.mode === "field" && (e.returning || dist(e, e.home) > (boss ? 870 : 650) || d > 850 && e.alerted)) {
+  if (d < (w.wild ? Math.min(aggro, 535) : aggro) || w.mode === "trial" && (w.elapsed > 32 || w.phase === 2)) e.alerted = true;
+  if (w.wild && (e.returning || dist(e, e.home) > (boss ? 870 : 650) || d > 850 && e.alerted)) {
     e.returning = true;
     e.alerted = false;
     e.aggro.clear();
@@ -6307,7 +6323,7 @@ function mind(w, e) {
         w.text(e, "破绽！", "#ffdc78");
         if (boss) {
           w.crashes++;
-          w.broadcast(w.mode === "field" ? "撞击掩体  ·  伤害提升 60%" : "撞柱眩晕  ·  伤害提升 60%");
+          w.broadcast(w.wild ? "撞击掩体  ·  伤害提升 60%" : "撞柱眩晕  ·  伤害提升 60%");
         }
       }
       e.charge = 0;
@@ -6446,6 +6462,22 @@ var Battle = class {
   get versus() {
     return this.mode === "duel" || this.mode === "war";
   }
+  get wild() {
+    return this.mode === "field" || this.mode === "hunt";
+  }
+  get contested() {
+    return this.mode === "hunt";
+  }
+  mayLeave(_p) {
+    return true;
+  }
+  mayStrike(p, t, _pet) {
+    if (p.camp === t.camp || this.players.get(p.id) !== p) return false;
+    if (t instanceof Mob) return !t.returning && this.mobs.includes(t);
+    return this.versus && (t instanceof Player ? this.players.get(t.id) === t : this.players.get(t.owner)?.companion === t);
+  }
+  contact(_p, _t) {
+  }
   nextId() {
     return --this.serial;
   }
@@ -6456,7 +6488,7 @@ var Battle = class {
     this.players.set(id, p);
     p.arrived = this.elapsed;
     this.privateFx.set(id, []);
-    if (p.job === 3 && (this.partySize === 1 || this.mode === "field")) {
+    if (p.job === 3 && (this.partySize === 1 || this.wild)) {
       const b = { x: p.x, y: p.y, r: 18 };
       this.ground.move(b, unit(-0.7, 1), 154);
       p.companion = new Pet(this.nextId(), p, -2, b);
@@ -6583,7 +6615,7 @@ var Battle = class {
     source.totals.slain++;
     for (const p of this.players.values()) {
       if (!this.eligible(p, a, source)) continue;
-      const result = this.board.award(p.id, String(a.id), a, loot(a.i, this.hard), { enemy: a.i, hard: this.hard, world: this.mode === "field" });
+      const result = this.board.award(p.id, String(a.id), a, loot(a.i, this.hard), { enemy: a.i, hard: this.hard, world: this.wild });
       this.sync(p, result.p);
       this.burst(p, a, result.created);
     }
@@ -6997,10 +7029,10 @@ var Arena = class extends Battle {
 
 // server/outdoors.ts
 var Wild = class extends Battle {
-  constructor(hub2, zone) {
-    super(hub2.db, "field", zone, 0, []);
+  constructor(hub2, zone, mode = "field") {
+    super(hub2.db, mode, zone, 0, []);
     this.hub = hub2;
-    const entries = this.store.all("SELECT nest,deadline FROM respawns WHERE zone=?", zone);
+    const entries = this.store.all("SELECT nest,deadline FROM respawns WHERE zone=?", this.spawnKey);
     for (const a of entries) this.timers.set(a.nest, a.deadline);
     this.started = true;
     this.harmScale = this.region.damage;
@@ -7014,6 +7046,9 @@ var Wild = class extends Battle {
   timers = /* @__PURE__ */ new Map();
   get region() {
     return provinces[this.zone];
+  }
+  get spawnKey() {
+    return this.zone + (this.mode === "hunt" ? 100 : 0);
   }
   appear(slot) {
     const n = this.region.nests[slot];
@@ -7040,16 +7075,16 @@ var Wild = class extends Battle {
     const seconds = m.boss ? 150 : m.kind === "elite" ? 55 : 26;
     const deadline = Date.now() + seconds * 1e3;
     this.timers.set(index, deadline);
-    this.store.run("INSERT OR REPLACE INTO respawns VALUES(?,?,?)", this.zone, index, deadline);
+    this.store.run("INSERT INTO respawns VALUES(?,?,?) ON CONFLICT(zone,nest) DO UPDATE SET deadline=excluded.deadline", this.spawnKey, index, deadline);
     if (m.boss) this.broadcast(m.name + " 已降伏，约两分半后再次现身");
   }
-  onPlayerDown(a) {
+  onPlayerDown(a, _source) {
     a.revive = 9;
     this.note(a, "同伴可以救援，九秒后在路口重整");
   }
   refresh(now) {
     for (const [slot, t] of this.timers) if (t <= now) {
-      this.store.run("DELETE FROM respawns WHERE zone=? AND nest=?", this.zone, slot);
+      this.store.run("DELETE FROM respawns WHERE zone=? AND nest=?", this.spawnKey, slot);
       this.timers.delete(slot);
       this.appear(slot);
       if (this.region.nests[slot].i === this.region.boss) this.broadcast(names[this.region.boss] + " 再临");
@@ -7084,13 +7119,17 @@ var Wild = class extends Battle {
 };
 function atlas(h, u) {
   const ts = Date.now(), population = provinces.map(() => 0), deadlines = provinces.map(() => 0);
+  const hunters = provinces.map(() => 0), huntTimes = provinces.map(() => 0);
   for (const v of h.online.values()) {
     if (v.link && (v.room?.mode === "field" || !v.room)) population[v.location]++;
+    if (v.link && v.room?.mode === "hunt") hunters[v.location]++;
   }
   for (const row of h.db.all("SELECT * FROM respawns WHERE deadline>?", ts)) {
-    if (row.nest === provinces[row.zone].nests.length - 1) deadlines[row.zone] = row.deadline;
+    if (provinces[row.zone] && row.nest === provinces[row.zone].nests.length - 1) deadlines[row.zone] = row.deadline;
+    const land = row.zone - 100;
+    if (provinces[land] && row.nest === provinces[land].nests.length - 1) huntTimes[land] = row.deadline;
   }
-  u.send({ t: "atlas", population, deadlines, ts });
+  u.send({ t: "atlas", population, deadlines, hunters, huntTimes, ts });
 }
 function outdoors(h, u, d, op) {
   if (!["travel", "gather", "roam", "offering"].includes(d.t)) return false;
@@ -7143,6 +7182,259 @@ function outdoors(h, u, d, op) {
     }));
     u.note(place.service + " 领取成功" + (mail ? "，部分由驿站代收" : ""));
   }
+  return true;
+}
+
+// shared/outlaw.ts
+var justice = { level: 2, crime: 100, cap: 600, fight: 10, answer: 20, grace: 6, shield: 90 };
+var infamy = (n = 0) => n >= 300 ? 2 : n > 0 ? 1 : 0;
+var nameState = (n = 0) => ["白名", "红名", "深红"][infamy(n)];
+var risk = (n = 0, free = false) => Math.max(free ? 30 : 0, [15, 55, 90][infamy(n)]);
+var debt = (p) => p.counts.crime || 0;
+function exposed(p) {
+  const entries = [];
+  for (const [slot, k] of p.equipped.entries()) if (k && !describe(k).bound) entries.push({ k, slot, n: 1 });
+  for (const [k, n] of Object.entries(p.bag)) {
+    const item2 = describe(k);
+    if (item2.gear && !item2.bound) entries.push({ k, slot: -1, n });
+  }
+  return entries;
+}
+
+// server/outlaw.ts
+function chooseLoss(p, random = chance) {
+  const candidates = exposed(p);
+  let n = Math.floor(random() * candidates.reduce((s, e) => s + e.n, 0));
+  for (const e of candidates) if ((n -= e.n) < 0) return e;
+}
+function settleKill(db2, event, random = chance, now = Date.now()) {
+  const { id, room, winner, fallen, point, defense, land, free } = event;
+  return db2.tx(() => {
+    if (db2.get("SELECT 1 FROM field_kills WHERE id=?", id)) return void 0;
+    const won = db2.profile(winner), lost = db2.profile(fallen);
+    const accounts = db2.all("SELECT DISTINCT aid FROM heroes WHERE id IN (?,?)", winner, fallen);
+    check(accounts.length === 2, "同账号不能相互交战");
+    const reason = free ? "自由争夺" : defense ? "正当还击" : debt(lost) ? "讨伐红名" : "主动击杀";
+    const gain = reason === "主动击杀" ? Math.min(justice.crime, justice.cap - debt(won)) : 0;
+    if (gain) counted(won, "crime", gain);
+    counted(won, "pkWins");
+    counted(lost, "pkLosses");
+    if (reason === "讨伐红名") counted(won, "outlaws");
+    const shield = (lost.counts.safeLootUntil || 0) > now;
+    const rate = shield ? 0 : risk(debt(lost), free);
+    const gear2 = rate && random() < rate / 100 ? chooseLoss(lost, random) : void 0;
+    const sku = gear2?.k || "", origin = gear2 ? gear2.slot < 0 ? "包裹" : "穿戴" : shield ? "护装期" : "";
+    const drops = [];
+    if (gear2) {
+      if (gear2.slot < 0) take(lost, sku, 1, true);
+      else lost.equipped[gear2.slot] = null;
+      lost.counts.safeLootUntil = now + justice.shield * 1e3;
+      const uid = "pk:" + id;
+      db2.run("INSERT INTO pending VALUES(?,?,?,?,?,?,?,?)", uid, room, winner, sku, 1, point.x, point.y, now);
+      drops.push({ uid, sku, qty: 1, ...point });
+    }
+    db2.run("INSERT INTO field_kills VALUES(?,?,?,?,?,?,?,?,?,?)", id, winner, fallen, land, gain, rate, sku, origin, reason, now);
+    db2.save(won);
+    db2.save(lost);
+    const detail = { 区域: land, 缘由: reason, 装备: sku ? describe(sku).name : "无", 位置: origin };
+    db2.log(winner, "fight:" + id, "争夺胜出", 0, { ...detail, 对手: lost.name, 恶值: gain });
+    db2.log(fallen, "fight:" + id, "争夺落败", 0, { ...detail, 对手: won.name });
+    return { won, lost, gain, drops, rate, reason, origin };
+  });
+}
+function history(db2, id) {
+  return db2.all(`SELECT k.winner,k.land,k.crime,k.rate,k.sku,k.origin,k.reason,k.created,w.name AS win_name,f.name AS loss_name
+ FROM field_kills k JOIN heroes w ON w.id=k.winner JOIN heroes f ON f.id=k.fallen
+ WHERE k.winner=? OR k.fallen=? ORDER BY k.created DESC,k.id DESC LIMIT 40`, id, id).map((e) => ({
+    won: e.winner === id,
+    opponent: e.winner === id ? e.loss_name : e.win_name,
+    where: e.land,
+    crime: e.winner === id ? e.crime : 0,
+    sku: e.sku,
+    origin: e.origin,
+    rate: e.rate,
+    why: e.reason,
+    created: e.created
+  }));
+}
+
+// server/contest.ts
+var Contest = class extends Wild {
+  constructor(h, zone, random = chance) {
+    super(h, zone, "hunt");
+    this.random = random;
+  }
+  random;
+  parties = /* @__PURE__ */ new Map();
+  nextTeam = 0;
+  get free() {
+    return false;
+  }
+  enter(id) {
+    const u = this.hub.online.get(id);
+    check(u?.link && !u.deal && !u.room, "请先结束战斗与交易");
+    const aid = u.link.aid;
+    check(![...this.parties.values()].some((e) => e.aid === aid), "同账号只能派一位角色进入同一争夺区");
+    check(this.players.size < 16, "此处暂时客满，请稍后进入");
+    const ally = u.party?.ids.map((i) => this.players.get(i)).find((v) => v);
+    const p = this.add(id, ally?.camp ?? ++this.nextTeam, spawnSite(id));
+    this.parties.set(id, { aid, open: this.free, guard: this.elapsed + justice.grace, lock: 0, rights: /* @__PURE__ */ new Map() });
+    p.immune = 3;
+    return p;
+  }
+  clearRights(id) {
+    this.parties.get(id)?.rights.clear();
+    for (const a of this.parties.values()) {
+      a.rights.delete(id);
+      if (a.last?.id === id) a.last = void 0;
+    }
+  }
+  remove(id) {
+    super.remove(id);
+    this.clearRights(id);
+    this.parties.delete(id);
+  }
+  setAttack(p, open) {
+    check(!this.free, "本区域始终允许自由交战");
+    const stance = this.parties.get(p.id);
+    check(p.hp && typeof open === "boolean", "不能切换战斗方式");
+    check(open || this.mayLeave(p), "交战中不能切换，请先脱战");
+    p.lock = 0;
+    p.cancel();
+    p.swing = void 0;
+    stance.open = open;
+    this.note(p, open ? "已开战  ·  范围招式也会伤及他人" : "已收剑  ·  受袭仍可还击");
+  }
+  mayLeave(p) {
+    return !p.hp || this.parties.get(p.id).lock <= this.elapsed;
+  }
+  canAnswer(id, other) {
+    return (this.parties.get(id)?.rights.get(other) || 0) > this.elapsed;
+  }
+  mayStrike(p, t, pet) {
+    if (t instanceof Mob) return super.mayStrike(p, t, pet);
+    const q = t instanceof Player ? t : this.players.get(t.owner);
+    if (!q || !q.hp || q.camp === p.camp || q !== this.players.get(q.id) || p !== this.players.get(p.id)) return false;
+    if (t !== q && t !== q.companion) return false;
+    const a = this.parties.get(p.id), b = this.parties.get(q.id);
+    if (a.guard > this.elapsed || b.guard > this.elapsed) return false;
+    const defending = this.canAnswer(p.id, q.id);
+    if (pet && !defending && !this.canAnswer(q.id, p.id)) return false;
+    return a.open || defending;
+  }
+  opponents(p) {
+    const enemies = super.opponents(p);
+    if (!(p instanceof Player)) return enemies;
+    return enemies.concat(this.units().filter((t) => this.mayStrike(p, t)));
+  }
+  contact(p, t) {
+    if (t instanceof Mob) return;
+    const other = t instanceof Player ? t.id : t.owner;
+    const a = this.parties.get(p.id), b = this.parties.get(other);
+    a.lock = b.lock = this.elapsed + justice.fight;
+    if (!this.canAnswer(p.id, other)) {
+      if (!this.free && !this.canAnswer(other, p.id)) {
+        const q = this.players.get(other);
+        this.note(q, "受到 " + p.name + " 攻击  ·  可正当还击");
+        if (!b.open && !q.lock) q.lock = p.id;
+      }
+      b.rights.set(p.id, this.elapsed + justice.answer);
+    } else a.rights.set(other, this.elapsed + justice.answer);
+    if (t instanceof Player) b.last = { id: p.id, at: this.elapsed };
+  }
+  onPlayerDown(a, source) {
+    const st = this.parties.get(a.id);
+    const prior = st.last, credited = source instanceof Player ? source : prior && this.elapsed - prior.at <= 6 ? this.players.get(prior.id) : void 0;
+    a.revive = 9;
+    this.fields = this.fields.filter((f) => f.owner !== a);
+    if (credited && credited !== a && a.camp !== credited.camp) {
+      const result = settleKill(this.store, {
+        id: this.id + "_" + this.frame + "_" + a.id,
+        room: this.id,
+        winner: credited.id,
+        fallen: a.id,
+        land: this.region.name,
+        defense: this.canAnswer(credited.id, a.id),
+        free: this.free,
+        point: pos(a)
+      }, this.random);
+      if (result) {
+        const { won, lost, gain, drops, reason } = result;
+        this.sync(a, lost);
+        this.sync(credited, won);
+        credited.totals.slain++;
+        if (drops.length) {
+          this.board.attach(credited.id, drops);
+          this.burst(credited, a, drops);
+          this.note(a, "遗失 " + describe(drops[0].sku).name + "  ·  90 秒内不再爆装");
+        } else this.note(a, "败给 " + credited.name + "  ·  未掉装备");
+        this.note(credited, reason + " · " + a.name + (gain ? "  恶值 +" + gain : ""));
+        if (gain) {
+          for (const other of this.players.values()) if (other !== a && other !== credited) {
+            this.note(other, credited.name + " 已成" + nameState(debt(won)) + "  ·  恶值 " + debt(won));
+          }
+        }
+      }
+    } else this.note(a, "遭妖兽击倒  ·  九秒后重整");
+    st.last = void 0;
+    st.lock = 0;
+    st.open = this.free;
+    this.clearRights(a.id);
+  }
+  revive(p) {
+    super.revive(p);
+    this.parties.get(p.id).guard = this.elapsed + justice.grace;
+    p.lock = 0;
+    p.mark = p.shield = p.air = p.ward = 0;
+    if (p.job === 5) p.companion = new Pet(this.nextId(), p, -4);
+    else if (p.job === 3) p.companion = new Pet(this.nextId(), p, -2);
+  }
+  snapshot(p) {
+    const result = super.snapshot(p);
+    const remain = (at) => Math.max(0, Math.ceil(at - this.elapsed));
+    const own = this.parties.get(p.id);
+    result.danger = {
+      open: own.open,
+      free: this.free,
+      guard: remain(own.guard),
+      lock: remain(own.lock),
+      grace: Math.max(0, Math.ceil(((p.profile.counts.safeLootUntil || 0) - Date.now()) / 1e3)),
+      revenges: [...own.rights].filter(([, at]) => at > this.elapsed).map(([id]) => id)
+    };
+    for (const a of result.actors) if (a.i === -1) {
+      const state = this.parties.get(a.id);
+      a.crime = debt(this.players.get(a.id).profile);
+      a.open = state.open;
+      a.safe = remain(state.guard);
+    }
+    return result;
+  }
+};
+function law(h, u, d) {
+  if (d.t === "pkHistory") {
+    u.send({ t: "pkHistory", records: history(h.db, u.id) });
+    return true;
+  }
+  if (d.t === "stance") {
+    check(u.room instanceof Contest && u.fighter, "请先进入争夺区");
+    check(d.room === u.room.id, "所在区域已变化");
+    check(d.open === false || d.accept === true, "开战前请确认风险");
+    u.room.setAttack(u.fighter, d.open);
+    return true;
+  }
+  if (d.t !== "hunt") return false;
+  check(!u.room && !u.deal, "请先回城并结束交易");
+  check(d.accept === true, "进入前请确认爆装风险");
+  const zone = int(d.zone, 1, provinces.length - 1);
+  check(u.location === zone, "请先前往当地城镇");
+  check(level(u.p.xp) >= justice.level, "达到 2 级后才能进入争夺区");
+  let arena = [...h.rooms].find((v) => v.mode === "hunt" && v.zone === zone);
+  if (!arena) arena = new Contest(h, zone);
+  arena.enter(u.id);
+  h.rooms.add(arena);
+  if (u.party) u.party.ready = [u.party.leader];
+  h.assign(u, arena);
+  h.social();
   return true;
 }
 
@@ -7324,6 +7616,7 @@ var Citizen = class {
       rank: this.p.rank,
       xp: this.p.xp,
       mode: this.room?.mode || "town",
+      crime: this.p.counts.crime,
       location: this.location,
       guild: this.guild?.name || "",
       gid: this.guild?.id || 0,
@@ -7342,7 +7635,8 @@ var Citizen = class {
       face: this.face,
       moving: this.walking,
       guild: this.guild?.name || "",
-      title: titleOf(this.p)
+      title: titleOf(this.p),
+      crime: this.p.counts.crime
     };
   }
 };
@@ -7817,7 +8111,7 @@ var Hub = class {
     records(this, u);
   }
   custom(u, d, op) {
-    return outdoors(this, u, d, op) || fate(this, u, d, op) || guide(this, u, d, op);
+    return law(this, u, d) || outdoors(this, u, d, op) || fate(this, u, d, op) || guide(this, u, d, op);
   }
   dispatch(l, d) {
     if (!l.accept(d)) return;
@@ -7875,7 +8169,8 @@ var Hub = class {
       this.chat(u, d);
       return;
     }
-    if (t === "home" && r) {
+    if (t === "home" && r && p) {
+      check(r.mayLeave(p), "交战中暂不能回城，请先脱战");
       this.returnHome(u);
       this.social();
       return;
@@ -7999,6 +8294,10 @@ var Hub = class {
     let dirty = false;
     for (const [k, c] of this.codes) if (now > c.end) this.codes.delete(k);
     for (const u of [...this.online.values()]) {
+      if (!u.link && u.room?.contested && u.fighter && now - u.lastOff > 12e3 && (u.room.mayLeave(u.fighter) || now - u.lastOff > 3e4)) {
+        this.returnHome(u);
+        dirty = true;
+      }
       if (!u.link && now - u.lastOff > 9e4) {
         this.quit(u);
         continue;

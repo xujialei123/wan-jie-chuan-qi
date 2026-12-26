@@ -2,6 +2,7 @@ import {records,fate} from './fates.ts'
 import {Scribe,guide} from './guide.ts'
 import {challenge,canChallenge,enlistWar,findWar,matches} from './arena.ts'
 import {outdoors,atlas} from './outdoors.ts'
+import {law} from './contest.ts'
 import {randomInt} from "node:crypto"
 import {Store} from "./store.ts"
 import {Link,Citizen} from "./member.ts"
@@ -149,7 +150,7 @@ export class Hub{
  canChallenge(a:Citizen,b:Citizen,k:'duel'|'war'){canChallenge(this,a,b,k)}
  challenge(a:Citizen,b:Citizen,k:'duel'|'war'){challenge(this,a,b,k)}
  extras(u:Citizen){records(this,u)}
- custom(u:Citizen,d:Data,op:string):boolean{return outdoors(this,u,d,op)||fate(this,u,d,op)||guide(this,u,d,op)}
+ custom(u:Citizen,d:Data,op:string):boolean{return law(this,u,d)||outdoors(this,u,d,op)||fate(this,u,d,op)||guide(this,u,d,op)}
  dispatch(l:Link,d:Data){
   if(!l.accept(d))return
   const t=d.t
@@ -180,7 +181,7 @@ export class Hub{
   if(t==='press'&&p&&r){r.press(p,d.k,d.target);return}
   if(t==='pick'&&p&&r){r.pick(p,d.uid,false,d.all===true);return}
   if(t==='chat'){this.chat(u,d);return}
-  if(t==='home'&&r){this.returnHome(u);this.social();return}
+  if(t==='home'&&r&&p){check(r.mayLeave(p),'交战中暂不能回城，请先脱战');this.returnHome(u);this.social();return}
   if(t==='pause'&&r&&r.mode==='trial'&&r.partySize===1){r.paused=!!d.on;u.stop();return}
   if(t==='view'){
    if(d.tab==='fates')records(this,u)
@@ -259,6 +260,9 @@ export class Hub{
   let dirty=false
   for(const [k,c] of this.codes)if(now>c.end)this.codes.delete(k)
   for(const u of [...this.online.values()]){
+   if(!u.link&&u.room?.contested&&u.fighter&&now-u.lastOff>12000&&(u.room.mayLeave(u.fighter)||now-u.lastOff>30000)){
+    this.returnHome(u);dirty=true
+   }
    if(!u.link&&now-u.lastOff>90000){this.quit(u);continue}
    const n=u.inbox.length
    u.inbox=u.inbox.filter(i=>i.ends>=now)

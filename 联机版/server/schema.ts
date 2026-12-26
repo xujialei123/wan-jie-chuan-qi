@@ -72,4 +72,13 @@ CREATE TABLE conflict_members(
  reason TEXT NOT NULL, details TEXT NOT NULL, PRIMARY KEY(id,owner)
 );
 CREATE INDEX arena_hero ON conflict_members(owner);
+`, `
+CREATE TABLE field_kills(
+ id TEXT PRIMARY KEY, winner INTEGER NOT NULL REFERENCES heroes,
+ fallen INTEGER NOT NULL REFERENCES heroes, land TEXT NOT NULL, crime INTEGER NOT NULL,
+ rate INTEGER NOT NULL, sku TEXT NOT NULL, origin TEXT NOT NULL, reason TEXT NOT NULL,
+ created INTEGER NOT NULL, CHECK(winner<>fallen)
+);
+CREATE INDEX field_wins ON field_kills(winner,created DESC);
+CREATE INDEX field_losses ON field_kills(fallen,created DESC);
 `]

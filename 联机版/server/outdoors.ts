@@ -1,5 +1,5 @@
 import {Battle} from './battle.ts'
-import {Mob,Player} from './actors.ts'
+import {Mob,Player,type Unit} from './actors.ts'
 import type {Store} from './store.ts'
 import type {Citizen} from './member.ts'
 import type {Hub} from './hub.ts'
@@ -14,15 +14,16 @@ import {grade} from './drops.ts'
 export class Wild extends Battle{
  slots=new Map<Mob,number>()
  timers=new Map<number,number>()
- constructor(readonly hub:Hub,zone:number){
-  super(hub.db,'field',zone,0,[])
-  const entries=this.store.all<{nest:number,deadline:number}>('SELECT nest,deadline FROM respawns WHERE zone=?',zone)
+ constructor(readonly hub:Hub,zone:number,mode:'field'|'hunt'='field'){
+  super(hub.db,mode,zone,0,[])
+  const entries=this.store.all<{nest:number,deadline:number}>('SELECT nest,deadline FROM respawns WHERE zone=?',this.spawnKey)
   for(const a of entries)this.timers.set(a.nest,a.deadline)
   this.started=true;this.harmScale=this.region.damage
   this.region.nests.forEach((v,i)=>{if(!this.timers.has(i))this.appear(i)})
   this.refresh(Date.now())
  }
  get region(){return provinces[this.zone]}
+ get spawnKey(){return this.zone+(this.mode==='hunt'?100:0)}
  appear(slot:number){
   const n=this.region.nests[slot]
   const e=new Mob(this.nextId(),n.i,n.x,n.y,this.region.hp)
@@ -48,16 +49,16 @@ export class Wild extends Battle{
   const seconds=m.boss?150:m.kind==='elite'?55:26
   const deadline=Date.now()+seconds*1000
   this.timers.set(index,deadline)
-  this.store.run('INSERT OR REPLACE INTO respawns VALUES(?,?,?)',this.zone,index,deadline)
+  this.store.run('INSERT INTO respawns VALUES(?,?,?) ON CONFLICT(zone,nest) DO UPDATE SET deadline=excluded.deadline',this.spawnKey,index,deadline)
   if(m.boss)this.broadcast(m.name+' 已降伏，约两分半后再次现身')
  }
- onPlayerDown(a:Player){
+ onPlayerDown(a:Player,_source:Unit){
   a.revive=9
   this.note(a,'同伴可以救援，九秒后在路口重整')
  }
  refresh(now:number){
   for(const [slot,t] of this.timers)if(t<=now){
-   this.store.run('DELETE FROM respawns WHERE zone=? AND nest=?',this.zone,slot)
+   this.store.run('DELETE FROM respawns WHERE zone=? AND nest=?',this.spawnKey,slot)
    this.timers.delete(slot);this.appear(slot)
    if(this.region.nests[slot].i===this.region.boss)this.broadcast(names[this.region.boss]+' 再临')
   }
@@ -89,13 +90,17 @@ export class Wild extends Battle{
 }
 export function atlas(h:Hub,u:Citizen){
  const ts=Date.now(),population=provinces.map(()=>0),deadlines=provinces.map(()=>0)
+ const hunters=provinces.map(()=>0),huntTimes=provinces.map(()=>0)
  for(const v of h.online.values()){
   if(v.link&&(v.room?.mode==='field'||!v.room))population[v.location]++
+  if(v.link&&v.room?.mode==='hunt')hunters[v.location]++
  }
  for(const row of h.db.all<{zone:number,nest:number,deadline:number}>('SELECT * FROM respawns WHERE deadline>?',ts)){
-  if(row.nest===provinces[row.zone].nests.length-1)deadlines[row.zone]=row.deadline
+  if(provinces[row.zone]&&row.nest===provinces[row.zone].nests.length-1)deadlines[row.zone]=row.deadline
+  const land=row.zone-100
+  if(provinces[land]&&row.nest===provinces[land].nests.length-1)huntTimes[land]=row.deadline
  }
- u.send({t:'atlas',population,deadlines,ts})
+ u.send({t:'atlas',population,deadlines,hunters,huntTimes,ts})
 }
 export function outdoors(h:Hub,u:Citizen,d:Data,op:string){
  if(!['travel','gather','roam','offering'].includes(d.t))return false

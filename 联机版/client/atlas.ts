@@ -11,7 +11,7 @@ export const serverTime=()=>Date.now()+s.offsetTime
 export const canGather=(zone:number,i:number)=>(s.p?.counts[tileKey(zone,i)]||0)<serverTime()
 export function gatherNearest(){
  const f=s.frame,p=s.hero
- if(!f||!p||f.mode!=='field')return
+ if(!f||!p||!['field','hunt'].includes(f.mode))return
  const site=provinces[f.zone].mines.map((m,i)=>({i,d:dist(m,p)})).filter(a=>canGather(f.zone,a.i)).sort((a,b)=>a.d-b.d)[0]
  if(!site||site.d>=146)return tell('靠近采集点再动手')
  send('gather',{i:site.i})
@@ -40,7 +40,8 @@ function regionMap(){
   hit(px-71,py-41,142,107,'地图·'+cities[i],()=>s.index=i)
  })
  text('当前  ·  '+cities[s.location],98,619,22,jade,'left',true)
- text('点选地名查看城镇与附近野外',374,619,19,pale,'left',false,377)
+ text('出城默认和平',351,619,18,pale,'left',false,162)
+ btn(543,587,222,62,'野外争夺',()=>{const zone=s.index||1;open('hunt');s.index=zone},'danger',22)
 }
 export function atlas(){
  const i=s.index,here=i===s.location,q=provinces[i]

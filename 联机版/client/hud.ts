@@ -1,4 +1,5 @@
 import {c,now,pi,oval,light,gem,path,text,fade,rect,box,cream,gold,red,jade,pale,hit,bar,image,left,top,scale,popup,motes,orb,btn,icon,backdrop,plate,reset,rule,tile} from './art.ts'
+import {dangerHud} from './contest.ts'
 import {s,send,press,open,stop,close} from './state.ts'
 import {dist,clamp,chest,pillars} from '../shared/ground.ts'
 import {provinces,floorArt,layout} from '../shared/world.ts'
@@ -53,7 +54,7 @@ function map(f:BattleFrame,p:Entity){
  c.restore()
  const here=(a:{x:number,y:number})=>[x+a.x*w/1920,y+a.y*h/1800] as const
  for(const a of layout(f.mode,f.zone).pillars){const [u,v]=here(a);oval(u,v,4,'#050d12',gold)}
- if(f.mode==='field')provinces[f.zone].mines.forEach((a,i)=>{if(canGather(f.zone,i)){const [u,v]=here(a);gem(u,v,3.8,'#ffff94')}})
+ if(['field','hunt'].includes(f.mode))provinces[f.zone].mines.forEach((a,i)=>{if(canGather(f.zone,i)){const [u,v]=here(a);gem(u,v,3.8,'#ffff94')}})
  if(f.chest){const [u,v]=here(chest);gem(u,v,5,gold)}
  for(const a of f.points){
   const [u,v]=here(a)
@@ -78,7 +79,7 @@ function topRow(f:BattleFrame,p:Entity){
   text(v.name+(v.offline?' · 断线':v.hp?'':' · 倒地'),81,y-10,17,v.hp?cream:red,'left',false,160)
   bar(81,y+8,124,8,v.hp/v.max,'#60b99f')
  })
- const a=f.actors.find(x=>boss(x.i)&&x.hp&&dist(x,p)<1080)||f.actors.find(x=>x.id===f.target)
+ const a=(f.danger&&f.actors.find(x=>x.i===-1&&x.id===f.target))||f.actors.find(x=>boss(x.i)&&x.hp&&dist(x,p)<1080)||f.actors.find(x=>x.id===f.target)
  if(a&&f.mode!=='war'){
   const big=boss(a.i),x=big?635:595
   fade(345,0,500,104,['#07182500','#041421d9','#041421d9','#07182500'])
@@ -100,6 +101,7 @@ function topRow(f:BattleFrame,p:Entity){
   hit(986,9,76,88,'暂停',()=>send('pause',{on:true}))
  }else orb(1025,50,27,28,'回城',backHome)
  map(f,p)
+ if(f.danger)dangerHud(f)
  if(isArena(f.mode))arenaStatus(f,p)
  if(f.mode==='trial'){
   popup(1136,183,248,'第 '+(f.phase+1)+' / 3 波   '+clock(f.elapsed),cream,18)
@@ -107,7 +109,7 @@ function topRow(f:BattleFrame,p:Entity){
   else if(f.next>0)popup(640,222,331,'下一波   '+Math.ceil(f.next),gold,26)
   else if(!f.elapsed&&!s.paused)popup(629,213,604,'移动或出招开战   ·   左手走位，右手长按普攻',cream,22)
  }
- if(f.mode==='field'){
+ if(['field','hunt'].includes(f.mode)){
   const z=provinces[f.zone]
   popup(1136,183,281,names[z.boss]+(f.remaining>0?' · '+clock(f.remaining):' · 出没中'),f.remaining?pale:gold,18)
   if(z.mines.some((a,i)=>canGather(f.zone,i)&&dist(p,a)<146))orb(1042,339,36,19,'采集',gatherNearest)

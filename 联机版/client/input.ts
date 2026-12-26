@@ -70,7 +70,7 @@ export function setup(){
    if(Object.hasOwn(skills,e.code))press(skills[e.code])
    if(e.code==='KeyF')batch()
    if(e.code==='KeyE'){
-    if(s.frame.mode==='field')gatherNearest()
+    if(['field','hunt'].includes(s.frame.mode))gatherNearest()
     else send('pick',{uid:'chest'})
    }
   }else{

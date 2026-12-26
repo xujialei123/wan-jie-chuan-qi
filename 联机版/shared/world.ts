@@ -54,10 +54,11 @@ export const provinces:Province[]=[
 ]
 const fields=provinces.map(v=>terrain(v.obstacles))
 const lists=terrain([])
-export function layout(mode:Mode,zone:number){return mode==='field'?fields[zone]:mode==='duel'?lists:standard}
+export const openLand=(mode:Mode)=>mode==='field'||mode==='hunt'
+export function layout(mode:Mode,zone:number){return openLand(mode)?fields[zone]:mode==='duel'?lists:standard}
 export function floorArt(mode:Mode,zone:number){
  if(mode==='war'||mode==='duel')return mode
- if(mode==='field')return provinces[zone].scene
+ if(openLand(mode))return provinces[zone].scene
  return mode==='trial'&&zone===1?'tide':'map'
 }
 export const tileKey=(zone:number,n:number)=>'gather'+zone+'_'+n

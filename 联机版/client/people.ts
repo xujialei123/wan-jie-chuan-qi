@@ -6,6 +6,7 @@ import {portrait,full} from './sprites.ts'
 import {level,realms,career,areas,difficulty} from '../shared/model.ts'
 import type {Member,Invitation,Channel} from '../shared/protocol.ts'
 import {cities} from './town.ts'
+import {nameColor} from '../shared/outlaw.ts'
 import {fairness,agreement} from '../shared/arena.ts'
 
 const party=(act:string,id?:number)=>send('party',{act,id})
@@ -37,7 +38,7 @@ export function pending(){
 export function resident(m:Member,x:number,y:number,w:number,on:boolean,go:()=>void){
  box(x,y,w,73,on?'#164340':'#0a1d2b',on?jade:'#385866')
  portrait(m.job,x+48,y+37,26)
- text(m.name,x+96,y+24,22,m.online?cream:muted,'left',true,w-248)
+ text(m.name,x+96,y+24,22,m.online?nameColor(m.crime):muted,'left',true,w-248)
  text(jobs[m.job].name+'  ·  '+level(m.xp)+'级  '+(m.guild?'「'+m.guild+'」':''),x+95,y+54,17,pale,'left',false,w-208)
  text(!m.online?'离线':m.mode==='town'?cities[m.location]:statusLabel(m.mode),x+w-21,y+24,18,m.online?jade:muted,'right',false,96)
  if(m.party)text(m.party===m.id?'队长':m.ready?'已准备':'队员',x+w-21,y+54,17,m.ready?gold:pale,'right')

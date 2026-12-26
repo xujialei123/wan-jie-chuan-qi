@@ -1,3 +1,4 @@
+import type {PkHistory} from '../shared/outlaw.ts'
 import type {RecordEntry} from '../shared/fates.ts'
 import type {Report} from '../shared/protocol.ts'
 import type {HeroCard, Profile,Prefs} from '../shared/model.ts'
@@ -6,7 +7,7 @@ import type {Listing} from '../shared/trade.ts'
 import {version} from '../shared/protocol.ts'
 import {now,fit,combatArt,load} from './art.ts'
 
-export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'
+export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'exposure'|'pkHistory'
 const emptySoc=():Society=>({members:[],friends:[],blocked:[],party:null,inbox:[],deal:null,guilds:[],clan:[]})
 type Question={title:string,body:string,yes:string,accept:()=>void}
 const entry=document.getElementById('entry')!, field=document.getElementById('field') as HTMLInputElement
@@ -45,6 +46,7 @@ class Session{
  soc=emptySoc();active=0;targetId=0
  chats:Chat[]=[]; channel:Channel='world'; list:Listing[]=[]; board?:Board;logs:Notice[]=[]
  fates:Record<string,RecordEntry>={};walkEvent=-1
+ pk:PkHistory[]=[];hunters:number[]=[];huntTimes:number[]=[]
  reports:Report[]=[]
  goTo=-1;canAsk=false;asked='';reply='';turn=0;live=false;pendingAt=0
  population:number[]=[];deadlines:number[]=[];offsetTime=0
@@ -93,7 +95,8 @@ export function open(page:Page='',i=0){
  s.goTo=-1;s.reply='';s.asked='';s.pendingAt=0;s.live=false;s.turn++
  stop();s.page=page;tab(i);s.alert=undefined;cancelInput()
  if(page==='fates')send('view',{tab:'fates'})
- if(page==='map')send('view',{tab:'atlas'})
+ if(page==='pkHistory')send('pkHistory')
+ if(page==='map'||page==='hunt')send('view',{tab:'atlas'})
  if(page==='reports')send('view',{tab:'reports'})
  if(page==='clan')send('view',{tab:'people'})
  if(page==='ranks'||page==='market'||page==='history'||page==='people')send('view',{tab:page})
@@ -111,7 +114,7 @@ export function newCharacter(){
  s.waiting=true;send('create',{name:s.name,job:s.job})
 }
 function clear(){
- s.reports=[]
+ s.pk=[];s.reports=[]
  stop();s.walkEvent=-1;s.p=undefined;s.soc=emptySoc();s.frame=s.previous=undefined;s.town=[];s.was=[];s.fx=[];s.chats=[];s.list=[];s.logs=[];s.board=undefined
  s.name=s.code='';s.fates={};s.channel='world';s.selected=0;s.notes=[];s.waiting=false;s.targetId=0;s.zone=s.hard=0;close()
 }
@@ -159,7 +162,8 @@ function sync(message:Packet){
   s.reply=message.text;s.live=message.live;s.pendingAt=0
  }break
  case 'inviteCode':s.code=message.value;s.codeEnd=now+120;break
- case 'atlas':s.population=message.population;s.deadlines=message.deadlines;s.offsetTime=message.ts-Date.now();break
+ case 'pkHistory':s.pk=message.records;break
+ case 'atlas':s.hunters=message.hunters;s.huntTimes=message.huntTimes;s.population=message.population;s.deadlines=message.deadlines;s.offsetTime=message.ts-Date.now();break
  case 'fates':s.fates=message.records;break
  case 'toast':s.waiting=false;tell(message.text,!!message.bad);break
  case 'pong':s.delay=Math.min(9999,Math.max(0,Date.now()-message.at));break

@@ -65,11 +65,11 @@ export class Citizen{
   this.x=clamp(this.x+v.x*dt*334,315,1595);this.y=clamp(this.y+v.y*dt*334,760,1410)
  }
  info():Member{
-  return {id:this.id,name:this.name,job:career(this.p),rank:this.p.rank,xp:this.p.xp,mode:this.room?.mode||'town',location:this.location,
+  return {id:this.id,name:this.name,job:career(this.p),rank:this.p.rank,xp:this.p.xp,mode:this.room?.mode||'town',crime:this.p.counts.crime,location:this.location,
    guild:this.guild?.name||'',gid:this.guild?.id||0,online:!!this.link,ready:!!this.party?.ready.includes(this.id),party:this.party?.leader||0}
  }
  pose():Pose{
   return {id:this.id,job:career(this.p),name:this.name,x:Math.round(this.x),y:Math.round(this.y),face:this.face,moving:this.walking,
-   guild:this.guild?.name||'',title:titleOf(this.p)}
+   guild:this.guild?.name||'',title:titleOf(this.p),crime:this.p.counts.crime}
  }
 }

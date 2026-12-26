@@ -17,8 +17,8 @@ export function mind(w:Battle,e:Mob){
  if(w.frame%60===0)for(const [id,n] of e.aggro)e.aggro.set(id,n*.74)
  const a=e.choose(victims)!
  const d=dist(e,a)
- if(d<(w.mode==='field'?Math.min(aggro,535):aggro)||w.mode==='trial'&&(w.elapsed>32||w.phase===2))e.alerted=true
- if(w.mode==='field'&&(e.returning||dist(e,e.home)>(boss?870:650)||d>850&&e.alerted)){
+ if(d<(w.wild?Math.min(aggro,535):aggro)||w.mode==='trial'&&(w.elapsed>32||w.phase===2))e.alerted=true
+ if(w.wild&&(e.returning||dist(e,e.home)>(boss?870:650)||d>850&&e.alerted)){
   e.returning=true;e.alerted=false;e.aggro.clear();e.cast=undefined;e.charge=0
   e.contributed.clear();e.hp=e.max
   if(dist(e,e.home)<12)e.returning=false
@@ -37,7 +37,7 @@ export function mind(w:Battle,e:Mob){
     e.stun=e.breakTime=boss?2.35:1.35
     w.fx('crash',e,'#ffe599',144,.6)
     w.text(e,'破绽！','#ffdc78')
-    if(boss){w.crashes++;w.broadcast(w.mode==='field'?'撞击掩体  ·  伤害提升 60%':'撞柱眩晕  ·  伤害提升 60%')}
+    if(boss){w.crashes++;w.broadcast(w.wild?'撞击掩体  ·  伤害提升 60%':'撞柱眩晕  ·  伤害提升 60%')}
    }
    e.charge=0;e.cd=.78
   }
