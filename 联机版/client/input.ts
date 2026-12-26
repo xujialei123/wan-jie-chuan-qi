@@ -65,7 +65,7 @@ export function setup(){
   if(e.code==='KeyB')return open('bag')
   if(e.code==='Enter')return open('chat')
   if(s.paused)return
-  if(enable.includes(e.code)){s.walkEvent=-1;s.keys.add(e.code)}
+  if(enable.includes(e.code)){s.goTo=-1;s.walkEvent=-1;s.keys.add(e.code)}
   if(s.frame){
    if(Object.hasOwn(skills,e.code))press(skills[e.code])
    if(e.code==='KeyF')batch()
@@ -107,7 +107,7 @@ export function joystick(show=true){
  const j=s.stick
  const x=j?.x??155,y=j?.y??555
  hit(15,393,322,315,'摇杆',(id,u,v)=>{
-  s.walkEvent=-1
+  s.goTo=-1;s.walkEvent=-1
   if(!s.stick)s.stick={id,x:u,y:v,d:0,e:0}
  })
  if(!show&&!j)return

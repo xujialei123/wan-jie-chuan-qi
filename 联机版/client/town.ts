@@ -11,6 +11,7 @@ import {cities,scenes,provinces} from '../shared/world.ts'
 export {cities,scenes}
 import {hints} from './stories.ts'
 import {showMap} from './atlas.ts'
+import {locals} from './residents.ts'
 export function userPanel(inBattle=false){
  const p=s.p!,j=career(p),v=level(p.xp),q=s.hero
  const u=v===60?1:(p.xp-expAt(v))/(expAt(v+1)-expAt(v))
@@ -84,11 +85,13 @@ export function town(){
  fade(-a,-b,1280+2*a,164+b,['#03162595','#04111800'],true)
  fade(-a,544,1280+2*a,176+b,['#02111b00','#041623da'],true)
  if(p.prefs.fx)motes(place===3?69:24,18)
- hit(0,0,1280,720,'地面',(_,x,y)=>{s.walkEvent=-1;s.tap={x,y,at:now};send('walk',{x:x*1.5,y:y*2.5})})
+ hit(0,0,1280,720,'地面',(_,x,y)=>{s.goTo=-1;s.walkEvent=-1;s.tap={x,y,at:now};send('walk',{x:x*1.5,y:y*2.5})})
  if(s.tap&&now-s.tap.at<.5){
   const k=(now-s.tap.at)*2
   c.save();c.globalAlpha=1-k;oval(s.tap.x,s.tap.y,10+28*k,'#afffe140',jade,2,5+14*k);c.restore()
  }
+ joystick(false)
+ locals()
  heroTown()
  hints()
  tag(158,267,'百草堂',74,()=>open('shop'))
@@ -96,7 +99,6 @@ export function town(){
  tag(641,199,provinces[place].service,place===0?74:place===3?76:69,()=>open('townOffer'))
  tag(928,220,'仓库',75,()=>open('bag',1))
  tag(1123,280,'集市',69,()=>open('market'))
- joystick(false)
  userPanel()
  track()
  fade(435,0,410,85,['#06162500','#071925a8','#031822c7','#071925a8','#06162500'])

@@ -25,6 +25,7 @@
 |聊天、返回|回车、Esc|左下聊天与界面右上角|
 
 - **探索**　在山海图查看村镇、野外首领和图鉴。靠近奇遇信物选择结局。个人奇遇每个角色只能触发一次，全服奇遇只留一个胜出者。
+- **故人**　点附近人物即可走过去交谈，或从任务里的「故人委托」寻访。默认支持本地问答，见 [人物、任务与可选 AI](联机版/NPC与对白.md)。
 - **队伍**　从「组队」邀请在线玩家。队长选择难度，全员准备后开本。秘境单人可暂停，联机房间打开包裹仍在战斗。
 - **装备**　设置里选手动、附近一键、自动过滤。装备仅在模板、品质、特殊词条、强化和绑定一致时合堆。穿戴仍计重。普通战利品装不下，回城后从驿站取。
 - **交易**　同游列表中发起交易，双方核对报价、锁定再确认。也可在集市寄售。改价会解除双方锁定。
@@ -56,6 +57,7 @@ node tests/browser.cjs stories
 node tests/browser.cjs legacy
 node tests/browser.cjs duel
 node tests/browser.cjs beauty
+node tests/browser.cjs npc
 npm run stress
 node tests/release.cjs
 npm start

@@ -2,7 +2,7 @@ import type {RecordEntry} from './fates.ts'
 import type {Pt} from './ground.ts'
 import type {HeroCard,Profile} from './model.ts'
 import type {Deal,Listing} from './trade.ts'
-export const version='0.6.0'
+export const version='0.7.0'
 export type FighterInfo={damage:number,healed:number,absorbed:number,rescues:number,dodges:number,slain:number,downs:number}
 export type Cast={kind:'line'|'rush'|'claw'|'sky'|'tide'|'nova'|'fan'|'frost',from:Pt,to:Pt,r:number,t:number,total:number,extra?:Pt[]}
 export type Visual=Pt&{type:string,color:string,r:number,end:Pt,label:string,time:number}
@@ -31,4 +31,4 @@ export type Guild={id:number,name:string,chief:number,score:number,n:number}
 export type Society={members:Member[],party:Party|null,deal:Deal|null,inbox:Invitation[],friends:number[],blocked:number[],guilds:Guild[],clan:{id:number,name:string,job:number,merit:number}[],war?:WarInfo}
 export type Notice={label:string,delta:number,info:Record<string,unknown>,created:number}
 export type Pose=Pt&{id:number,job:number,name:string,moving:boolean,face:number,guild:string,title:string}
-export type Packet={t:'hello',heroes:HeroCard[],version:string,active?:number}|{t:'profile',p:Profile}|{t:'people',soc:Society}|{t:'chat',msg:Chat}|{t:'frame',f:BattleFrame}|{t:'town',location:number,players:Pose[]}|{t:'toast',text:string,bad?:boolean}|{t:'market',list:Listing[]}|{t:'board',board:Board}|{t:'journal',logs:Notice[]}|{t:'inviteCode',value:string}|{t:'pong',at:number}|{t:'reset'}|{t:'fates',records:Record<string,RecordEntry>}|{t:'atlas',population:number[],deadlines:number[],ts:number}|{t:'reports',matches:Report[]}
+export type Packet={t:'hello',heroes:HeroCard[],version:string,canAsk?:boolean,active?:number}|{t:'profile',p:Profile}|{t:'people',soc:Society}|{t:'chat',msg:Chat}|{t:'frame',f:BattleFrame}|{t:'town',location:number,players:Pose[]}|{t:'toast',text:string,bad?:boolean}|{t:'market',list:Listing[]}|{t:'board',board:Board}|{t:'journal',logs:Notice[]}|{t:'inviteCode',value:string}|{t:'pong',at:number}|{t:'reset'}|{t:'fates',records:Record<string,RecordEntry>}|{t:'atlas',population:number[],deadlines:number[],ts:number}|{t:'reports',matches:Report[]}|{t:'answer',turn:number,i:number,text:string,live:boolean}

@@ -22,6 +22,7 @@ import {stories} from './stories.ts'
 import {inheritance} from './inheritance.ts'
 import {reports} from './arena.ts'
 import {bestiary} from './bestiary.ts'
+import {notebook,talk} from './residents.ts'
 function scene(){
  if(!s.p)entrance()
  else if(s.frame){landscape();hud()}
@@ -46,6 +47,8 @@ function scene(){
  if(s.p&&s.page==='legacies')inheritance()
  if(s.p&&s.page==='reports')reports()
  if(s.p&&s.page==='bestiary')bestiary()
+ if(s.p&&s.page==='notebook')notebook()
+ if(s.p&&s.page==='talk')talk()
  if(!s.hello||s.mismatch||ready()!==loginArt.length||failed())loading()
  if(s.p)pending()
  if(s.alert)confirmation()

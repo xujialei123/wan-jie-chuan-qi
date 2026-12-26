@@ -19,7 +19,7 @@ function here(i:number){
 function walk(i:number){
  if(here(i))return talePage(i)
  const q=tales[i];close()
- s.walkEvent=i
+ s.goTo=-1;s.walkEvent=i
  send('walk',{x:q.x+(q.x>930?-75:75),y:q.y+36})
 }
 export function hints(){

@@ -34,8 +34,9 @@ export function full(job:number,x:number,bottom:number,h:number){
  const width=w*h/im.height
  c.drawImage(im,sx,0,w,im.height,x-width/2,bottom-h,width,h)
 }
-type Sheet='units'|'atk'|'hero'|'casts'|'steps'|'props'|'deep'|'wildprops'|'guardians'|'legacyCast'|'legacyStep'|'ready'|'ascendMotion'
+type Sheet='units'|'atk'|'hero'|'casts'|'steps'|'props'|'deep'|'wildprops'|'guardians'|'legacyCast'|'legacyStep'|'ready'|'ascendMotion'|'citizens'
 const grids:Record<Sheet,number[][]>={
+ citizens:[[0,418,836,1254],[0,416,835,1254]],
  ready:[[0,418,836,1254],[0,417,835,1254]],
  ascendMotion:[[0,418,836,1254],[0,418,836,1254]],
  units:[[0,424,835,1254],[0,380,766,1209]],

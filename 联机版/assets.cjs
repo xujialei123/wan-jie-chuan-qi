@@ -1,5 +1,6 @@
 const fs=require('fs'),path=require('path'),sharp=require('sharp')
 const files={
+ citizens:['citizens',1254],citizenFaces:['citizenFaces',1254],
  faces:['faces',1536],deities:['deities',1536],
  ready:['ready',1254],ascendMotion:['ascendMotion',1254],
  duel:['duel',1672],war:['war',1672],

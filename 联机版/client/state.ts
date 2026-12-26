@@ -6,7 +6,7 @@ import type {Listing} from '../shared/trade.ts'
 import {version} from '../shared/protocol.ts'
 import {now,fit,combatArt,load} from './art.ts'
 
-export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'
+export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'
 const emptySoc=():Society=>({members:[],friends:[],blocked:[],party:null,inbox:[],deal:null,guilds:[],clan:[]})
 type Question={title:string,body:string,yes:string,accept:()=>void}
 const entry=document.getElementById('entry')!, field=document.getElementById('field') as HTMLInputElement
@@ -46,6 +46,7 @@ class Session{
  chats:Chat[]=[]; channel:Channel='world'; list:Listing[]=[]; board?:Board;logs:Notice[]=[]
  fates:Record<string,RecordEntry>={};walkEvent=-1
  reports:Report[]=[]
+ goTo=-1;canAsk=false;asked='';reply='';turn=0;live=false;pendingAt=0
  population:number[]=[];deadlines:number[]=[];offsetTime=0
  code=''; codeEnd=0
  page:Page='';tab=0;index=0;off=0;key='';qty=1;slot=-1;price=0
@@ -74,7 +75,7 @@ export function send(t:string,data:Record<string,unknown>={}){
  const ws=s.socket
  if(!ws||ws.readyState!==WebSocket.OPEN)return
  const seq=++s.seq
- const rid=['item','prefs','stall','travel','roam','gather','offering','fate'].includes(t)?Date.now().toString(36)+'_'+seq+'_'+crypto.getRandomValues(new Uint32Array(2)).join('_'):undefined
+ const rid=['item','prefs','stall','travel','roam','gather','offering','fate','errand'].includes(t)?Date.now().toString(36)+'_'+seq+'_'+crypto.getRandomValues(new Uint32Array(2)).join('_'):undefined
  ws.send(JSON.stringify({...data,t,seq,rid}))
 }
 export function item(act:string,d:Record<string,unknown>={}){send('item',{act,...d})}
@@ -89,6 +90,7 @@ export function tab(i:number){
 export function open(page:Page='',i=0){
  if(s.soc.deal&&page!=='trade')return
  if(page&&page!==s.page){s.notes=[];s.walkEvent=-1}
+ s.goTo=-1;s.reply='';s.asked='';s.pendingAt=0;s.live=false;s.turn++
  stop();s.page=page;tab(i);s.alert=undefined;cancelInput()
  if(page==='fates')send('view',{tab:'fates'})
  if(page==='map')send('view',{tab:'atlas'})
@@ -119,6 +121,7 @@ function sync(message:Packet){
  switch(message.t){
  case 'hello':{
   s.waiting=false;s.connected=true;s.retry=0;s.hello=true;s.heroes=message.heroes
+  s.canAsk=!!message.canAsk
   s.mismatch=message.version!==version
   if(s.mismatch)return
   s.creating=s.heroes.length===0
@@ -152,6 +155,9 @@ function sync(message:Packet){
  case 'journal':s.logs=message.logs;break
  case 'board':s.board=message.board;break
  case 'reports':s.reports=message.matches;break
+ case 'answer':if(s.page==='talk'&&s.index===message.i&&s.turn===message.turn){
+  s.reply=message.text;s.live=message.live;s.pendingAt=0
+ }break
  case 'inviteCode':s.code=message.value;s.codeEnd=now+120;break
  case 'atlas':s.population=message.population;s.deadlines=message.deadlines;s.offsetTime=message.ts-Date.now();break
  case 'fates':s.fates=message.records;break

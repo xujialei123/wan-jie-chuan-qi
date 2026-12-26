@@ -15,8 +15,9 @@ export function trackQuest(){
 }
 export function quest(){
  const p=s.p!,kind=kinds[s.tab],list=quests.map((q,i)=>i).filter(i=>quests[i].kind===kind)
- overlay('山 海 纪 事',close,'日常委托于每日北京时间零点更新')
- btn(878,54,213,57,'奇遇录',()=>talePage(),'on')
+ overlay('山 海 纪 事',close,'日常于北京时间零点更新')
+ btn(729,54,171,57,'故人委托',()=>open('notebook'))
+ btn(918,54,173,57,'奇遇录',()=>talePage(),'on')
  lineV(535)
  tabs(kinds.map(k=>k+(quests.some((q,i)=>q.kind===k&&status(p,i).ready)?' ·':''))
  ,87,149,407)

@@ -1,4 +1,5 @@
 import {records,fate} from './fates.ts'
+import {Scribe,guide} from './guide.ts'
 import {challenge,canChallenge,enlistWar,findWar,matches} from './arena.ts'
 import {outdoors,atlas} from './outdoors.ts'
 import {randomInt} from "node:crypto"
@@ -15,6 +16,7 @@ import {version,type Chat,type Society} from '../shared/protocol.ts'
 import {Battle} from './battle.ts'
 import {tick} from '../shared/data.ts'
 export class Hub{
+ scribe=new Scribe()
  online=new Map<number,Citizen>()
  rooms=new Set<Battle>()
  links=new Set<Link>()
@@ -28,7 +30,7 @@ export class Hub{
  }
  hello(l:Link){
   const cards=this.db.cards(l.aid)
-  l.send({t:'hello',heroes:cards,version,active:cards.find(c=>this.online.get(c.id)?.room&&!this.online.get(c.id)?.link)?.id})
+  l.send({t:'hello',heroes:cards,version,canAsk:this.scribe.enabled,active:cards.find(c=>this.online.get(c.id)?.room&&!this.online.get(c.id)?.link)?.id})
  }
  refreshGuild(){
   for(const u of this.online.values()){
@@ -147,7 +149,7 @@ export class Hub{
  canChallenge(a:Citizen,b:Citizen,k:'duel'|'war'){canChallenge(this,a,b,k)}
  challenge(a:Citizen,b:Citizen,k:'duel'|'war'){challenge(this,a,b,k)}
  extras(u:Citizen){records(this,u)}
- custom(u:Citizen,d:Data,op:string):boolean{return outdoors(this,u,d,op)||fate(this,u,d,op)}
+ custom(u:Citizen,d:Data,op:string):boolean{return outdoors(this,u,d,op)||fate(this,u,d,op)||guide(this,u,d,op)}
  dispatch(l:Link,d:Data){
   if(!l.accept(d))return
   const t=d.t

@@ -11,7 +11,7 @@ import type {Data} from './economy.ts'
 export class Link{
  member?:Citizen
  seen=new Set<string>()
- closed=false;credit=80;at=Date.now();lastMsg=0;inviteAt=0
+ closed=false;credit=80;at=Date.now();lastMsg=0;inviteAt=0;askAt=0
  constructor(public aid:number,public key:string,public emit:(p:Packet)=>void){}
  send(p:Packet){if(!this.closed)this.emit(p)}
  toast(text:string,bad=false){this.send({t:'toast',text,bad})}
