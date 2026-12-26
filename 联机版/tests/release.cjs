@@ -22,6 +22,12 @@ async function run(){
     const res=await fetch(address+'/'+d+'/'+name)
     assert.equal(res.status,200,name)
     assert.ok((await res.arrayBuffer()).byteLength>128,name)
+    if(d==='audio'){
+     assert.equal(res.headers.get('content-type'),name.endsWith('.mp3')?'audio/mpeg':'audio/wav')
+     const clip=await fetch(address+'/audio/'+name,{headers:{Range:'bytes=0-63'}})
+     assert.equal(clip.status,206);assert.match(clip.headers.get('content-range'),/^bytes 0-63\/[0-9]+$/)
+     assert.deepEqual(Buffer.from(await clip.arrayBuffer()),readFileSync('public/audio/'+name).subarray(0,64))
+    }
    }
    console.log(d,list.length)
   }

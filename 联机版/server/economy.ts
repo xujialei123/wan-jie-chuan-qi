@@ -22,7 +22,7 @@ export function preferences(p:Profile,v:Partial<Prefs>){
   check(Object.hasOwn(defaults,k),'选项不存在')
   if(k==='pickup')check(['manual','batch','auto'].includes(String(n))&&typeof n==='string','无效的拾取方式')
   else if(k==='quality')int(n,0,3)
-  else if(k==='volume')int(n,0,100)
+  else if(k==='volume'||k==='musicVolume')int(n,0,100)
   else check(typeof n==='boolean','该选项需要开关')
  }
  p.prefs={...p.prefs,...v}

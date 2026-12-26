@@ -22,19 +22,28 @@ function pickup(p:Prefs){
  text('超重捡不到的物品留在地面，回城后请去驿站取回。',484,581,20,cream,'left',false,680)
 }
 function qualitySettings(p:Prefs){
- const opts:[string,'hd'|'fx'|'music',string][]=[['高清画面','hd','高分辨率显示，设备发热时可关闭'],['完整特效','fx','关闭可减少粒子数量，保留危险预警与拾取反馈'],]
+ const opts:[string,'hd'|'fx'|'music'|'ambience',string][]=[
+  ['高清画面','hd','提升画面分辨率'],['完整特效','fx','精简时保留危险预警'],
+  ['背景音乐','music','探索与战斗配乐'],['环境音','ambience','溪流、鸟鸣与海浪']
+ ]
  opts.forEach(([v,key,z],i)=>{
-  const y=243+i*98
-  text(v,115,y+27,24,gold,'left',true)
-  btn(335,y,184,57,p[key]?'已开启':'已关闭',()=>pref({[key]:!p[key]}),p[key]?'on':'plain')
-  text(z,578,y+28,21,pale,'left',false,582)
+  const y=226+Math.floor(i/2)*94,x=105+(i%2)*542
+  btn(x,y,224,61,v+(p[key]?'  开':'  关'),()=>pref({[key]:!p[key]}),p[key]?'on':'plain')
+  text(z,x+251,y+31,20,pale,'left',false,274)
  })
- text('音效音量',115,573,24,gold,'left',true)
- btn(335,543,78,59,'－',()=>pref({volume:Math.max(p.volume-10,0)}))
- bar(450,564,458,15,p.volume/100,'#66c9ac')
- hit(438,537,482,70,'音量',(_,x)=>pref({volume:Math.max(0,Math.min(100,Math.round((x-450)/45.8)*10))}))
- btn(953,543,78,59,'＋',()=>pref({volume:Math.min(p.volume+10,100)}))
- text(p.volume+'%',1113,573,22,jade)
+ rule(92,413,1095)
+ const slider=(key:'volume'|'musicVolume',title:string,y:number)=>{
+  const v=p[key],change=(n:number)=>pref({[key]:Math.max(0,Math.min(100,n))})
+  text(title,111,y,24,gold,'left',true)
+  btn(321,y-30,78,59,'－',()=>change(v-10))
+  bar(437,y-8,483,15,v/100,'#66c9ac')
+  hit(427,y-33,503,66,title,(_,x)=>change(Math.round((x-437)/48.3)*10))
+  btn(959,y-30,78,59,'＋',()=>change(v+10))
+  text(v+'%',1113,y,22,jade)
+ }
+ slider('volume','总音量',479)
+ slider('musicVolume','音乐音量',576)
+ text('声音设置随角色保存，切到后台会暂停播放。',640,642,18,pale)
 }
 const guidance=[
  [65,'移动与背包','城镇点地面走动。左下拖动或按 WASD 移动，B 打开包裹。负重达到 85% 时移速下降。'],

@@ -81,7 +81,7 @@ function resolve(w:Battle,p:Player,f:Swing){
   for(const e of radial(r)){strike(w,p,e,k===1?1.6:3.85);if(k===1&&e.immune<=0)stun(e,1.45)}
  }else if(j===2){
   if(k===1)w.fields.push({...x,r:180,owner:p,camp:p.camp,color:'#ffd277',time:4,next:0})
-  else{p.companion=new Pet(w.nextId(),p,-3);w.fx('bloom',p,c,130,.72)}
+  else{p.companion=new Pet(w.nextId(),p,-3);w.fx('bloom',p,c,130,.72,p,'spirit')}
  }else if(j===3){
   w.fx(k===1?'heal':'bloom',p,c,350,.71)
   for(const a of w.friends(p))if(dist(a,p)<=350){
@@ -100,7 +100,7 @@ function resolve(w:Battle,p:Player,f:Swing){
     else if(e.immune<=0)stun(e,.22)
    }
   }else{
-   w.fx('whirl',p,'#ffb964',236,.47)
+   w.fx('whirl',p,'#ffb964',236,.47,p,'guard')
    for(const a of w.friends(p))if(dist(a,p)<=300)giveShield(w,p,a,w.versus?54:92,4)
    for(const e of radial(236,p))if(clear(p,e)){
     strike(w,p,e,2.2);if(!(e instanceof Mob&&e.boss)&&e.immune<=0)move(e,dir(p,e),85)
@@ -110,7 +110,7 @@ function resolve(w:Battle,p:Player,f:Swing){
   if(k===1){
    if(!p.companion?.hp)p.companion=new Pet(w.nextId(),p,-4)
    else restore(w,p,p.companion,165)
-   p.companion.buff=4;w.fx('bloom',p.companion,c,100,.55)
+   p.companion.buff=4;w.fx('bloom',p.companion,c,100,.55,p.companion,'pet')
   }else{
    w.fx('moon',x,c,170,.55)
    for(const e of radial(170)){e.mark=4;strike(w,p,e,1.88)}
@@ -122,7 +122,7 @@ function resolve(w:Battle,p:Player,f:Swing){
   }
  }else if(j===6){
   if(k===1){
-   w.fx('moon',x,c,202,.73)
+   w.fx('moon',x,c,202,.73,x,'clock')
    for(const e of radial(202)){strike(w,p,e,e instanceof Mob&&e.boss?3.5:2.45);if(e.immune<=0)stun(e,1.75)}
   }else{
    const a=p.past[0]

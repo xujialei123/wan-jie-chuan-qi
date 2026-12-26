@@ -11,6 +11,7 @@ import {cities,scenes,provinces} from '../shared/world.ts'
 export {cities,scenes}
 import {hints} from './stories.ts'
 import {showMap} from './atlas.ts'
+import {weather} from './lightfx.ts'
 import {locals} from './residents.ts'
 export function userPanel(inBattle=false){
  const p=s.p!,j=career(p),v=level(p.xp),q=s.hero
@@ -84,7 +85,7 @@ export function town(){
  image(key,-a,-b,1280+a*2,720+b*2)
  fade(-a,-b,1280+2*a,164+b,['#03162595','#04111800'],true)
  fade(-a,544,1280+2*a,176+b,['#02111b00','#041623da'],true)
- if(p.prefs.fx)motes(place===3?69:24,18)
+ if(p.prefs.fx)weather(place)
  hit(0,0,1280,720,'地面',(_,x,y)=>{s.goTo=-1;s.walkEvent=-1;s.tap={x,y,at:now};send('walk',{x:x*1.5,y:y*2.5})})
  if(s.tap&&now-s.tap.at<.5){
   const k=(now-s.tap.at)*2
@@ -93,6 +94,7 @@ export function town(){
  joystick(false)
  locals()
  heroTown()
+ if(p.prefs.fx)weather(place,0,0,now,true)
  hints()
  tag(158,267,'百草堂',74,()=>open('shop'))
  tag(372,228,'器坊',24,()=>open('forge'))

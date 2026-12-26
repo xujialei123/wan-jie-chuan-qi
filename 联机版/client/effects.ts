@@ -4,6 +4,7 @@ import {clamp,dist} from '../shared/ground.ts'
 import type {Visual} from '../shared/protocol.ts'
 import {monster,mobWidth} from './sprites.ts'
 import {shine,cascade,ring,lineBetween,sigil} from './runes.ts'
+import {flash} from './lightfx.ts'
 import {flying} from './treasure.ts'
 function stroke(color:string,size:number){
  c.lineWidth=size;c.strokeStyle=color;c.stroke()
@@ -47,6 +48,7 @@ function feedback(f:Visual,k:number,rich:boolean){
   text(label,x+Math.sin(x+f.y+label.length*3)*20,y-(crit?115:90)-k*94,size,col,'center',true)
   c.restore();return
  }
+ if(rich)flash(f,k)
  if(r==='death'&&v>=0){
   c.globalAlpha=1-k;monster(v,x,y+14*k,mobWidth(v)*(1-k*.12),-1,3)
  }
@@ -101,11 +103,11 @@ function feedback(f:Visual,k:number,rich:boolean){
     shine(px,py-k*(44+i*4),4+i%9,col,a)
    }
   }
-  if(r==='bloom'||r==='heal')lotus(x,y,Math.min(153,v*.5)*u,k,col)
+  if((r==='bloom'||r==='heal')&&!label)lotus(x,y,Math.min(153,v*.5)*u,k,col)
   if(r==='moon')ribbon(x,y-84,.75,v*.72,k,col,1,3.84,16)
  }
  if(r==='focus'){sigil(f,v*(1-k*.3),col);light(x,y,v,col+'47',.55)}
- if(['frost','meteor','wave','bolt','ring'].includes(r)){
+ if(['frost','meteor','wave','bolt','ring','glacier','foxfire','nova'].includes(r)){
   const meteor=r==='meteor',l=meteor?.36:0,m=clamp((k-l)/(1-l),0,1)
   if(meteor&&k<l){
    const q=1-k/l
@@ -115,8 +117,9 @@ function feedback(f:Visual,k:number,rich:boolean){
   }
   if(m>0){
    ring(f,v*(.29+m*.7),col,col+'31',4)
+   if(r==='nova')ring(f,82,col,'#0000',3)
    if(r==='wave')ring(f,360+450*m,col,col+'17',21)
-   if(rich&&(r==='frost'||meteor)){
+   if(rich&&(r==='frost'||r==='glacier'||meteor)){
     cascade(x,y,30,v,col,m,72)
     for(let i=0;i<12;i++){
      const a=pi*i/6,l=Math.sin(a)*v*.59,h=Math.cos(a)*v*.35

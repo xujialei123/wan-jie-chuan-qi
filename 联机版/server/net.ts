@@ -26,7 +26,7 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
  const cached=new Map<string,Buffer>()
  // Freeze the HTML and browser bundle for a given running server. Local rebuilds must not mix two protocol versions.
  for(const a of ['index.html','play.js'])if(existsSync(join(web,a)))cached.set(a,readFileSync(join(web,a)))
- const mime:Record<string,string>={html:'text/html; charset=utf-8',js:'application/javascript; charset=utf-8',wav:'audio/wav',webp:'image/webp',jpg:'image/jpeg',png:'image/png',woff2:'font/woff2'}
+ const mime:Record<string,string>={html:'text/html; charset=utf-8',js:'application/javascript; charset=utf-8',wav:'audio/wav',mp3:'audio/mpeg',webp:'image/webp',jpg:'image/jpeg',png:'image/png',woff2:'font/woff2'}
  const app=createServer((req,res)=>{
   res.setHeader("X-Content-Type-Options","nosniff")
   res.setHeader("X-Frame-Options","DENY")
@@ -40,7 +40,7 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
    res.end(JSON.stringify({version,online:[...hub.online.values()].filter(x=>x.link).length,active:hub.occupied}));return
   }
   const main=path==='/'||path==='/index.html'
-  if(!main&&path!=='/play.js'&&!/^\/(art|audio)\/[a-zA-Z0-9_-]+\.(wav|webp|woff2|png|jpg)$/.test(path)){
+  if(!main&&path!=='/play.js'&&!/^\/(art|audio)\/[a-zA-Z0-9_-]+\.(wav|mp3|webp|woff2|png|jpg)$/.test(path)){
    res.writeHead(404);res.end();return
   }
   const filename=main?'index.html':path.slice(1)
@@ -53,7 +53,7 @@ export function network(hub:Hub,host:string,port:number,web:string,mask="255.255
    if(!main&&path!=='/play.js')cached.set(filename,data)
    const headers:Record<string,string|number>={'Content-Type':mime[filename.split('.').pop()!],
     'Cache-Control':main||path==='/play.js'?'no-store':'private, max-age=3600','Content-Length':data.length}
-   if(req.headers.range&&filename.endsWith('.wav')){
+   if(req.headers.range&&(filename.endsWith('.wav')||filename.endsWith('.mp3'))){
     const parts=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range)
     if(parts){
      const a=Number(parts[1]),b=Math.min(data.length-1,Number(parts[2]||data.length-1))

@@ -11,7 +11,7 @@ const pics=new Map<string,HTMLImageElement>()
 const loads=new Map<string,Promise<void>>()
 const missing=new Set<string>()
 export const loginArt=['bg','main','team','icons','treasure','arts','menu','ascended','faces']
-export const combatArt=['ready','citizens','ascendMotion','map','tide','units','atk','casts','hero','steps','props','deep','atlas','wildprops','guardians','sigils','legacyCast','legacyStep','deities']
+export const combatArt=['ready','citizens','ascendMotion','map','tide','units','atk','casts','hero','steps','props','deep','atlas','wildprops','guardians','sigils','legacyCast','legacyStep','deities','spells']
 export function load(id:string){
  if(!loads.has(id))loads.set(id,new Promise<void>((complete)=>{
   const im=new Image()

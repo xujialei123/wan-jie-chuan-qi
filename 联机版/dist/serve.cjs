@@ -3986,7 +3986,7 @@ function extra(s, max, resist) {
 }
 
 // shared/model.ts
-var defaults = { pickup: "batch", quality: 0, materials: true, fx: true, volume: 60, labels: true, hd: true, music: true };
+var defaults = { pickup: "batch", quality: 0, materials: true, fx: true, volume: 60, labels: true, hd: true, music: true, musicVolume: 48, ambience: true };
 var RuleError = class extends Error {
 };
 function check(value, reason) {
@@ -4127,7 +4127,7 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.7.0";
+var version = "0.8.0";
 
 // server/net.ts
 var import_node_net = require("node:net");
@@ -4149,7 +4149,7 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0") {
   };
   const cached = /* @__PURE__ */ new Map();
   for (const a of ["index.html", "play.js"]) if ((0, import_node_fs.existsSync)((0, import_node_path.join)(web, a))) cached.set(a, (0, import_node_fs.readFileSync)((0, import_node_path.join)(web, a)));
-  const mime = { html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8", wav: "audio/wav", webp: "image/webp", jpg: "image/jpeg", png: "image/png", woff2: "font/woff2" };
+  const mime = { html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8", wav: "audio/wav", mp3: "audio/mpeg", webp: "image/webp", jpg: "image/jpeg", png: "image/png", woff2: "font/woff2" };
   const app = (0, import_node_http.createServer)((req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
@@ -4172,7 +4172,7 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0") {
       return;
     }
     const main = path === "/" || path === "/index.html";
-    if (!main && path !== "/play.js" && !/^\/(art|audio)\/[a-zA-Z0-9_-]+\.(wav|webp|woff2|png|jpg)$/.test(path)) {
+    if (!main && path !== "/play.js" && !/^\/(art|audio)\/[a-zA-Z0-9_-]+\.(wav|mp3|webp|woff2|png|jpg)$/.test(path)) {
       res.writeHead(404);
       res.end();
       return;
@@ -4190,7 +4190,7 @@ function network(hub2, host2, port2, web, mask = "255.255.255.0") {
         "Cache-Control": main || path === "/play.js" ? "no-store" : "private, max-age=3600",
         "Content-Length": data.length
       };
-      if (req.headers.range && filename.endsWith(".wav")) {
+      if (req.headers.range && (filename.endsWith(".wav") || filename.endsWith(".mp3"))) {
         const parts = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
         if (parts) {
           const a = Number(parts[1]), b = Math.min(data.length - 1, Number(parts[2] || data.length - 1));
@@ -4977,7 +4977,7 @@ function preferences(p, v) {
     check(Object.hasOwn(defaults, k), "选项不存在");
     if (k === "pickup") check(["manual", "batch", "auto"].includes(String(n)) && typeof n === "string", "无效的拾取方式");
     else if (k === "quality") int(n, 0, 3);
-    else if (k === "volume") int(n, 0, 100);
+    else if (k === "volume" || k === "musicVolume") int(n, 0, 100);
     else check(typeof n === "boolean", "该选项需要开关");
   }
   p.prefs = { ...p.prefs, ...v };
@@ -6127,7 +6127,7 @@ function resolve(w, p, f) {
     if (k === 1) w.fields.push({ ...x, r: 180, owner: p, camp: p.camp, color: "#ffd277", time: 4, next: 0 });
     else {
       p.companion = new Pet(w.nextId(), p, -3);
-      w.fx("bloom", p, c, 130, 0.72);
+      w.fx("bloom", p, c, 130, 0.72, p, "spirit");
     }
   } else if (j === 3) {
     w.fx(k === 1 ? "heal" : "bloom", p, c, 350, 0.71);
@@ -6149,7 +6149,7 @@ function resolve(w, p, f) {
         } else if (e.immune <= 0) stun(e, 0.22);
       }
     } else {
-      w.fx("whirl", p, "#ffb964", 236, 0.47);
+      w.fx("whirl", p, "#ffb964", 236, 0.47, p, "guard");
       for (const a of w.friends(p)) if (dist(a, p) <= 300) giveShield(w, p, a, w.versus ? 54 : 92, 4);
       for (const e of radial(236, p)) if (clear4(p, e)) {
         strike(w, p, e, 2.2);
@@ -6161,7 +6161,7 @@ function resolve(w, p, f) {
       if (!p.companion?.hp) p.companion = new Pet(w.nextId(), p, -4);
       else restore(w, p, p.companion, 165);
       p.companion.buff = 4;
-      w.fx("bloom", p.companion, c, 100, 0.55);
+      w.fx("bloom", p.companion, c, 100, 0.55, p.companion, "pet");
     } else {
       w.fx("moon", x, c, 170, 0.55);
       for (const e of radial(170)) {
@@ -6176,7 +6176,7 @@ function resolve(w, p, f) {
     }
   } else if (j === 6) {
     if (k === 1) {
-      w.fx("moon", x, c, 202, 0.73);
+      w.fx("moon", x, c, 202, 0.73, x, "clock");
       for (const e of radial(202)) {
         strike(w, p, e, e instanceof Mob && e.boss ? 3.5 : 2.45);
         if (e.immune <= 0) stun(e, 1.75);
@@ -6330,7 +6330,9 @@ function mind(w, e) {
     const line = c.kind === "line", spell = c.kind === "sky" || c.kind === "frost";
     const tide2 = c.kind === "tide", nova = c.kind === "nova";
     const zones = c.extra || [c.to];
-    for (const z of zones) w.fx(line ? "blade" : spell ? "bolt" : tide2 ? "wave" : nova ? "whirl" : "ring", line ? c.from : z, c.kind === "frost" || tide2 ? "#85eeff" : "#ff845f", c.r, 0.48, z);
+    const kind2 = line ? "blade" : tide2 ? "wave" : nova ? "nova" : c.kind === "frost" ? e.i === 12 ? "foxfire" : "glacier" : spell ? "bolt" : "ring";
+    const color = kind2 === "foxfire" ? "#ff88cb" : kind2 === "glacier" || tide2 || nova && e.i === 14 ? "#85eeff" : "#ff845f";
+    for (const z of zones) w.fx(kind2, line ? c.from : z, color, c.r, spell || tide2 || nova ? 0.64 : 0.48, z, e.i === 14 ? "ice" : "");
     for (const t of victims) {
       const hit = tide2 ? dist(c.to, t) > c.r : nova ? dist(c.from, t) > 82 && dist(c.from, t) <= c.r : line ? segment(c.from, c.to, t) <= c.r + t.r * 0.4 : zones.some((z) => dist(z, t) <= c.r + t.r * 0.4);
       if (hit && (spell || tide2 || nova || clear4(c.from, t))) monsterHurt(w, e, t, power * (spell && boss ? 1.3 : tide2 ? 1.55 : 1), e.i === 5 || e.i === 3 || boss);

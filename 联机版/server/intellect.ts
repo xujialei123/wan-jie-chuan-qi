@@ -51,7 +51,9 @@ export function mind(w:Battle,e:Mob){
   const line=c.kind==='line',spell=c.kind==='sky'||c.kind==='frost'
   const tide=c.kind==='tide',nova=c.kind==='nova'
   const zones=c.extra||[c.to]
-  for(const z of zones)w.fx(line?'blade':spell?'bolt':tide?'wave':nova?'whirl':'ring',line?c.from:z,c.kind==='frost'||tide?'#85eeff':'#ff845f',c.r,.48,z)
+  const kind=line?'blade':tide?'wave':nova?'nova':c.kind==='frost'?(e.i===12?'foxfire':'glacier'):spell?'bolt':'ring'
+  const color=kind==='foxfire'?'#ff88cb':kind==='glacier'||tide||nova&&e.i===14?'#85eeff':'#ff845f'
+  for(const z of zones)w.fx(kind,line?c.from:z,color,c.r,spell||tide||nova?.64:.48,z,e.i===14?'ice':'')
   for(const t of victims){
    const hit=tide?dist(c.to,t)>c.r:nova?dist(c.from,t)>82&&dist(c.from,t)<=c.r:line?segment(c.from,c.to,t)<=c.r+t.r*.4:zones.some(z=>dist(z,t)<=c.r+t.r*.4)
    if(hit&&(spell||tide||nova||clear(c.from,t)))monsterHurt(w,e,t,power*(spell&&boss?1.3:tide?1.55:1),e.i===5||e.i===3||boss)

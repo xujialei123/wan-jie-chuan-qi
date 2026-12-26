@@ -2,8 +2,8 @@ import { item,stats,slots,traits,quality,type Gear } from "./loot.ts"
 
 export type Counts=Record<string,number>
 export type Area="bag"|"bank"|"mail"
-export type Prefs={pickup:"manual"|"batch"|"auto",quality:number,materials:boolean,fx:boolean,volume:number,labels:boolean,hd:boolean,music:boolean}
-export const defaults:Prefs={pickup:"batch",quality:0,materials:true,fx:true,volume:60,labels:true,hd:true,music:true}
+export type Prefs={pickup:"manual"|"batch"|"auto",quality:number,materials:boolean,fx:boolean,volume:number,labels:boolean,hd:boolean,music:boolean,musicVolume:number,ambience:boolean}
+export const defaults:Prefs={pickup:"batch",quality:0,materials:true,fx:true,volume:60,labels:true,hd:true,music:true,musicVolume:48,ambience:true}
 export type HeroCard={id:number,name:string,job:number,xp:number,rank:number}
 export type Profile=HeroCard&{
  gold:number,stretch:number,bag:Counts,bank:Counts,mail:Counts,equipped:(string|null)[],prefs:Prefs,counts:Counts,revision:number,
