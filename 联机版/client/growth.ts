@@ -1,3 +1,5 @@
+import {shelf,readChapter} from './chronicle.ts'
+import {accessLeaf} from '../shared/chronicle.ts'
 import {s,open,close,item,ask,tell,tab} from './state.ts'
 import {text,btn,icon,hit,box,bar,tile,overlay,pager,fade,gold,cream,pale,muted,red,jade,light,drawIcon,rule,words,gem} from './art.ts'
 import {tabs,lineV,money,stepper,section,scroll,detail,available,costLine} from './common.ts'
@@ -15,7 +17,9 @@ export function trackQuest(){
 }
 export function quest(){
  const p=s.p!,kind=kinds[s.tab],list=quests.map((q,i)=>i).filter(i=>quests[i].kind===kind)
- overlay('山 海 纪 事',close,'日常于北京时间零点更新')
+ overlay('山 海 纪 事',close)
+ if(s.tab===2)text('每日零点更新',358,83,20,pale,'left')
+ btn(542,54,169,57,'九域长卷',()=>shelf(s.tab===0?s.index:undefined))
  btn(729,54,171,57,'故人委托',()=>open('notebook'))
  btn(918,54,173,57,'奇遇录',()=>talePage(),'on')
  lineV(535)
@@ -43,6 +47,7 @@ export function quest(){
   tile(k,584+j*224,493,58,n)
   text(describe(k).name,657+j*224,522,20,pale,'left',false,145)
  })
+ if(q.kind==='主线'&&accessLeaf(p,i))btn(580,582,180,68,i?'回看剧情':'听钟声',()=>readChapter(i),'on')
  if(r.ready||!r.open||r.claimed)btn(782,582,350,68,r.claimed?'奖励已领':r.ready?'领取奖励':'先完成上一章',()=>item('claim',{i}),r.ready?'hot':'dim',25)
  else{
   const path=q.field==='equip'?'bag':q.field==='forge'?'forge':q.field==='team'?'people':'trials'

@@ -13,7 +13,7 @@ import {version} from '../shared/protocol.ts'
 import {Reader} from '../shared/wire.ts'
 import {now,fit,load} from './art.ts'
 
-export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'rift'|'exposure'|'pkHistory'|'sets'|'character'|'dress'|'discoveries'|'mailbox'|'report'
+export type Page=''|'bag'|'people'|'trade'|'market'|'clan'|'ranks'|'history'|'settings'|'trials'|'quest'|'training'|'forge'|'shop'|'chat'|'help'|'map'|'townOffer'|'fates'|'legacies'|'reports'|'bestiary'|'talk'|'notebook'|'hunt'|'rift'|'exposure'|'pkHistory'|'sets'|'character'|'dress'|'discoveries'|'mailbox'|'report'|'chapter'
 const emptySoc=():Society=>({members:[],friends:[],blocked:[],party:null,inbox:[],deal:null,guilds:[],clan:[]})
 type Question={title:string,body:string,yes:string,accept:()=>void}
 export const typing=runtime.typing,cancelInput=runtime.cancel

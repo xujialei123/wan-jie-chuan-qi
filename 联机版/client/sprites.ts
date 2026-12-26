@@ -1,6 +1,12 @@
 import {c,oval,gem,light,gold,picture,now,pi} from './art.ts'
 import {mythOrder,tales} from '../shared/bestiary.ts'
 
+export function painting(i:number,x:number,y:number,w:number){
+ const im=picture(i?'citizenFaces':'faces')
+ if(!im)return
+ const k=i===0?7:i-1,cols=i?3:4,rows=i?3:2,cw=im.width/cols,ch=im.height/rows
+ c.drawImage(im,k%cols*cw+6,Math.floor(k/cols)*ch+6,cw-12,ch-12,x,y,w,w)
+}
 export function portrait(job:number,x:number,y:number,r:number,selected=false){
  const i=job
  oval(x,y,r+5,'#162733',selected?gold:'#a48b56',selected?3:1.25)

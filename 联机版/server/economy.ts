@@ -1,4 +1,5 @@
 import {exchange} from '../shared/power.ts'
+import {writeChoice} from '../shared/chronicle.ts'
 import {canInherit} from '../shared/legacy.ts'
 import {jobs} from '../shared/data.ts'
 import {stock,quests,recipes,upgradeCost,packCost,skillCost,breakReq,resetDay,status} from '../shared/economy.ts'
@@ -30,7 +31,7 @@ export function preferences(p:Profile,v:Partial<Prefs>){
  p.prefs={...p.prefs,...v}
 }
 export const actions={
- autoWear:'一键换装',equip:'穿戴',unequip:'卸下',lock:'物品锁',store:'存入仓库',withdraw:'取回物品',receive:'领取驿件',receiveAll:'批量取件',
+ chime:'铭记往事',autoWear:'一键换装',equip:'穿戴',unequip:'卸下',lock:'物品锁',store:'存入仓库',withdraw:'取回物品',receive:'领取驿件',receiveAll:'批量取件',
  buy:'商店购买',sell:'出售',salvage:'分解',craft:'合成',upgrade:'淬炼',expand:'扩容',claim:'完成任务',skill:'研习',advance:'突破',root:'选择灵根',form:'切换传承',prefs:'拾取设置',tonic:'使用清心露',learn:'参悟传承',glow:'解锁流萤'
 }
 export type Action=keyof typeof actions
@@ -108,6 +109,7 @@ export function change(s:Store,id:number,op:string,a:Action,d:Data){
     check(p.stretch<5,'包裹已经升满');pay(p,packCost(p.stretch));p.stretch++
     return {格数:pack(p).capacity}
    }
+   case 'chime':return writeChoice(p,d.i,d.choice)
    case 'claim':{
     const i=int(d.i,0,quests.length-1),q=quests[i]
     check(status(p,i).ready,'当前任务未完成或已领取')

@@ -6,7 +6,7 @@ const standard=path.resolve(base,'../微信联机工程')
 const groups={
  main:'bg main team faces icons treasure arts menu ascended title',
  village:'village citizens citizenFaces ready ascendMotion idle locals',
- traverse:'city fort port summit spring atlas',
+ traverse:'city fort port summit spring atlas witness',
  outside:'path snow shore ember brine wildprops',
  action:'atk casts hero steps units props map tide',
  elite:'sigils spells deep legacyCast legacyStep deities guardians',

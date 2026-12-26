@@ -1,3 +1,4 @@
+import {shelf} from './chronicle.ts'
 import {c,now,image,text,btn,icon,hit,box,bar,tile,overlay,pager,fade,gold,cream,pale,muted,red,jade,light,rule,words,gem,oval,popup,picture} from './art.ts'
 import {s,send,person,open,stop,close,ask,tell,edit,tab} from './state.ts'
 import {tabs,lineV,scroll} from './common.ts'
@@ -5,7 +6,7 @@ import {cities,scenes} from '../shared/world.ts'
 import {residents,localLine,errand} from '../shared/residents.ts'
 import {formatCost} from '../shared/economy.ts'
 import {clamp,dist} from '../shared/ground.ts'
-import {sprite} from './sprites.ts'
+import {sprite,painting} from './sprites.ts'
 import {talePage} from './stories.ts'
 import {trackQuest} from './growth.ts'
 import {showMap} from './atlas.ts'
@@ -41,12 +42,6 @@ export function locals(){
   }
   hit(x-57,ty-20,114,179,'拜访·'+n.name,()=>approach(i))
  }
-}
-function painting(i:number,x:number,y:number,w:number){
- const im=picture(i?'citizenFaces':'faces')
- if(!im)return
- const k=i===0?7:i-1,cols=i?3:4,rows=i?3:2,cw=im.width/cols,ch=im.height/rows
- c.drawImage(im,k%cols*cw+6,Math.floor(k/cols)*ch+6,cw-12,ch-12,x,y,w,w)
 }
 function taskTitle(i:number){
  const e=errand(s.p!,i),a=residents[i].job
@@ -98,6 +93,7 @@ export function talk(){
  const i=s.index,n=residents[i],p=s.p!,e=errand(p,i),a=n.job
  const town=cities[n.place]
  overlay(n.name,close,town+'  ·  '+n.work)
+ btn(683,54,179,56,'九域长卷',()=>shelf(),'on')
  btn(883,54,213,56,'故人委托',()=>{open('notebook');s.index=i;s.off=Math.floor(i/5)})
  const x=86,y=161,w=453
  c.save();box(x,y,w,w,'#082231',n.color);c.clip()

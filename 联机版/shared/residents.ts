@@ -1,3 +1,4 @@
+import {afterword} from './chronicle.ts'
 import {career,pack,weight,level,type Profile,type Counts} from './model.ts'
 import {quests,focusQuest,status,formatCost} from './economy.ts'
 import {cities,provinces} from './world.ts'
@@ -67,7 +68,7 @@ export function localLine(p:Profile,i:number,topic='hello',ask=''){
  }
  switch(topic){
   case 'main':return quest<0?'这一路的钟声，你都找齐了。没去过的地方，看看山海图。':quests[quest].story+'「'+quests[quest].name+'」'+(status(p,quest).ready?'已办妥，到任务里领取报酬吧。':'要做的是'+quests[quest].goal+'。')
-  case 'story':return npc.story
+  case 'story':return afterword(p,i)||npc.story
   case 'boss':return region.name+'的'+boss.name+'，最难躲的是'+boss.style+'。'+boss.reply+' 能拿到'+formatCost({[boss.mat]:1})+'。'
   case 'tale':return fate?'当年你选了「'+tale.replies[fate-1].label+'」。'+tale.replies[fate-1].result:'你可曾听过「'+tale.name+'」？'+tale.hint+'。然后在'+cities[tale.town]+'找一件发光的信物。'+(tale.legacy?'这机缘全服只有一次，看看奇遇录上的归属。':'')
   case 'work':return task.step===2?npc.job.done:task.ready?'办得好。来，我把答应你的谢礼备齐了。':npc.job.why

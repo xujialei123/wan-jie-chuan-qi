@@ -1,3 +1,4 @@
+import {chronicle} from './chronicle.ts'
 import {filing,correspondence} from './messages.ts'
 import {runtime} from './platform.ts'
 import {c,canvas,now,reclaim,begin,finish,fit,reset,load,loginArt,ready,failed,bar,backdrop,text,popup,cream,red,gold} from './art.ts'
@@ -41,6 +42,7 @@ function scene(){
  if(s.p&&s.page==='shop')shop()
  if(s.p&&s.page==='forge')forge()
  if(s.p&&s.page==='quest')quest()
+ if(s.p&&s.page==='chapter')chronicle()
  if(s.p&&s.page==='training')training()
  if(s.p&&s.page==='people')people()
  if(s.p&&s.page==='chat')chat()

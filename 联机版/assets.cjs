@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),sharp=require('sharp')
 const files={
  idle:['ready',576],locals:['citizens',576],
- title:['title',1380],
+ title:['title',1380],witness:['witness',1440],
  basalt:['basalt',900],firebird:['firebird',900],moonlotus:['moonlotus',900],starstorm:['starstorm',900],
  calamities:['calamities',1254],deepfaces:['deepfaces',1400],omens:['omens',1024],
  brokenflag:['brokenflag',1672],brine:['brine',1672],ferry:['ferry',1672],

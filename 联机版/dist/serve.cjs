@@ -4251,7 +4251,7 @@ var counted = (p, k, n = 1) => {
 };
 
 // shared/protocol.ts
-var version = "0.15.0";
+var version = "0.16.0";
 var reasons = ["辱骂骚扰", "虚假交易", "异常行为", "其他"];
 
 // shared/wire.ts
@@ -4527,14 +4527,14 @@ var Postgres = class {
     Atomics.store(this.signal, 0, 0);
     this.channel.postMessage(request);
     const result = Atomics.wait(this.signal, 0, 0, request.kind === "exec" ? 22e3 : 9500);
-    const reply = (0, import_node_worker_threads.receiveMessageOnPort)(this.channel)?.message;
-    if (result === "timed-out" || !reply) {
+    const reply2 = (0, import_node_worker_threads.receiveMessageOnPort)(this.channel)?.message;
+    if (result === "timed-out" || !reply2) {
       this.destroy();
       throw Error("PostgreSQL 操作未确认，已停止写入");
     }
-    if (reply.fatal) this.destroy();
-    if (reply.error) throw Error("PostgreSQL " + reply.error);
-    return reply;
+    if (reply2.fatal) this.destroy();
+    if (reply2.error) throw Error("PostgreSQL " + reply2.error);
+    return reply2;
   }
   close() {
     try {
@@ -5613,6 +5613,234 @@ function titleOf(p) {
   return tales.find((t) => t.legacy && p.counts["fate_" + t.key])?.legacy || "";
 }
 
+// shared/economy.ts
+function quest(name, goal2, field, need, gold, xp, items, story, kind = "主线") {
+  return { name, goal: goal2, field, need, prize: { gold, xp, items }, story, kind };
+}
+var quests = [
+  quest("桃溪启程", "进入游戏，领取村长的托付", "arrive", 1, 38, 25, { pot: 3 }, "沈砚说，昨夜他亲手替你合上了眼。可今早，你又带着满身桃花站在桥头。点「听钟声」找回昨夜。"),
+  quest("林间兽影", "累计击败 3 只妖兽", "kills", 3, 45, 65, { ore: 3, herb: 3 }, "日头晚升一刻，林中就空一座巢。白芨托你查查妖兽牙缝里的铜屑。"),
+  quest("薄刃初开", "穿上一件新装备", "equip", 1, 45, 65, { seal: 2 }, "万宝楼收到了旧兵册，兵器上的纹路正是册中的失时印。"),
+  quest("听钟人", "前往云津城", "visit1", 1, 50, 90, { tonic: 1 }, "有人听见归羽台传来了失踪者的声音。"),
+  quest("日羽之囚", "通过归羽台一次", "clear0", 1, 120, 160, { feather: 1, seal: 2 }, "穷奇吐出赤翎。沈砚认出上面刻着东海的潮汐。"),
+  quest("往海之路", "到达沧澜港", "visit2", 1, 85, 110, { pot: 5 }, "港口的老水手把你的羽毛放进水里，它竟指向海底。"),
+  quest("逆流的刻度", "通过悬潮宫一次", "clear1", 1, 170, 230, { scale: 1, seal: 4 }, "蛟龙用一片逆鳞挡住了流逝的时辰。"),
+  quest("循星问道", "前往玉霄城", "visit3", 1, 100, 150, { ore: 8 }, "天上少了一颗星，正好对应着海图上的缺口。"),
+  quest("燃烽之约", "前往赤霄关", "visit4", 1, 110, 180, { seal: 4 }, "都尉把仅有的一盏烽灯交给你。"),
+  quest("古道封印", "击败任一野外首领", "world", 1, 180, 360, { [gkey(18, 2, 2, 0, true)]: 1 }, "秦照雪已许守军归乡。还缺一声兽鸣，才能唤醒九域的古钟。完成后去九域长卷，替沈砚敲最后一响。"),
+  quest("匠心", "锻造或淬炼 1 次", "forge", 1, 45, 100, { ore: 4 }, "打铁声从炉膛传来，旧时兵器又有了温度。", "支线"),
+  quest("结伴同行", "与队友通关一次", "team", 1, 100, 160, { seal: 4 }, "你们的名字被一起刻在了铜碑上。", "支线"),
+  quest("三生有幸", "完成 3 次不同奇遇", "fates", 3, 125, 240, { scale: 1 }, "驿站收到一封写给三年前的你的信。", "支线"),
+  quest("险地寻宝", "完成一次险境或绝境", "hard", 1, 150, 300, { [gkey(10, 2, 0, 0, true)]: 1 }, "宝图的另一半藏在更危险的地方。", "支线"),
+  quest("野渡除妖", "今日击败 8 只妖兽", "dailyKills", 8, 60, 85, { pot: 3 }, "巡夜人终于可以安心换班了。", "日常"),
+  quest("镇守山海", "今日通关任意秘境", "dailyWin", 1, 100, 145, { seal: 2 }, "一枚信物正从远方寄来。", "日常")
+];
+var dayStamp = (t = Date.now()) => Math.floor((t + 288e5) / 864e5);
+function resetDay(p, day = dayStamp()) {
+  if (p.counts.day === day) return;
+  p.counts.day = day;
+  p.counts.dailyKills = 0;
+  p.counts.dailyWin = 0;
+  quests.forEach((q, i) => {
+    if (q.kind === "日常") delete p.counts["q" + i];
+  });
+}
+function status(p, i) {
+  const q = quests[i], v = p.counts[q.field] || 0, claimed = !!p.counts["q" + i], open = q.kind !== "主线" || i === 0 || !!p.counts["q" + (i - 1)];
+  return { v, claimed, open, ready: open && !claimed && v >= q.need };
+}
+var focusQuest = (p) => quests.findIndex((q, i) => q.kind === "主线" && !status(p, i).claimed);
+var stock = { pot: 5, herb: 3, ore: 7, tonic: 25, seal: 40, [gkey(2)]: 33, [gkey(5)]: 48, [gkey(14)]: 35 };
+var formatCost = (c) => Object.entries(c).map(([k, n]) => describe(k).name + "×" + n).join("  ");
+var recipes = [
+  { name: "炼制回春丹", output: "pot", n: 3, cost: { herb: 3, jade: 3 } },
+  { name: "炼制清心露", output: "tonic", n: 1, cost: { herb: 4, jade: 6 } },
+  { name: "铸造裂玉锋", output: gkey(1, 1), n: 1, cost: { ore: 5, jade: 25 } },
+  { name: "锻造断岳戒", output: gkey(10, 1), n: 1, cost: { ore: 4, jade: 28 } },
+  { name: "织造明心簪", output: gkey(3, 1), n: 1, cost: { herb: 4, ore: 2, jade: 18 } },
+  { name: "赤翎折风刃", output: gkey(0, 2, 3), n: 1, cost: { ore: 10, feather: 2, jade: 95 } },
+  { name: "鳞光白虹衣", output: gkey(5, 2, 5), n: 1, cost: { ore: 8, scale: 2, jade: 110 } },
+  { name: "龙吟引雷印", output: gkey(19, 3, 7), n: 1, cost: { ore: 20, scale: 5, feather: 4, jade: 340 } },
+  { name: "龙血饮血戒", output: gkey(11, 3, 6), n: 1, cost: { ore: 18, scale: 4, feather: 5, jade: 320 } },
+  { name: "凤舞净世莲", output: gkey(18, 3, 2), n: 1, cost: { herb: 50, scale: 4, feather: 5, jade: 300 } },
+  { name: "百炼归戈铠", output: gkey(4, 4, 5), n: 1, cost: { tooth: 10, ore: 28, feather: 5, jade: 580 } },
+  { name: "碧海泽鳞履", output: gkey(14, 4, 6), n: 1, cost: { venom: 10, ore: 25, scale: 5, jade: 580 } },
+  { name: "幽河渡夜符", output: gkey(16, 4, 2), n: 1, cost: { wick: 9, ore: 30, seal: 15, jade: 680 } }
+];
+var setRecipes = Array.from({ length: 20 }, (_, id) => {
+  const group3 = setIndex[id];
+  const i = recipes.findIndex((r) => {
+    const t = describe(r.output);
+    return t.q === 2 && t.gear?.id === id;
+  });
+  if (i >= 0) return i;
+  const output = gkey(id, 2, [5, 3, 2, 7][group3]), name = regalia[group3].name.slice(0, 2) + " · " + describe(output).name;
+  const cost = { ore: 8 + id % 3 * 2, jade: 95 + id % 3 * 10 };
+  cost[group3 === 0 || group3 === 1 ? "feather" : "scale"] = 2;
+  return recipes.push({ name, output, n: 1, cost }) - 1;
+});
+function upgradeCost(k) {
+  const t = describe(k), n = t.upgrade + 1;
+  const cost = { ore: n * 2, jade: 12 * n * (t.q + 1) };
+  if (n >= 4) cost[n === 4 ? "feather" : "scale"] = n - 3;
+  return cost;
+}
+function packCost(n) {
+  return { ore: 6 + 4 * n, jade: 90 + 80 * n };
+}
+function skillCost(n) {
+  return { seal: 1 + n, jade: 20 + 15 * n };
+}
+function breakReq(r) {
+  int(r, 0, 7);
+  const kills = [6, 16, 30, 50, 80, 120, 175, 250][r], wins = [0, 1, 2, 4, 6, 9, 13, 18][r];
+  const cost = { jade: (r + 1) * 45, seal: r + 1 };
+  if (r >= 1) cost.feather = r;
+  if (r >= 2) cost.scale = r - 1;
+  const zone = r >= 4 ? 1 : 0;
+  return { name: realms[r + 1], kills, wins, cost, zone };
+}
+
+// shared/chronicle.ts
+var oath = [
+  "剑能削去晷上的一个字。可写下那一字的人，该由谁来问？",
+  "冰能封住钟面上的水。方才水静了，人的脚步还在响。",
+  "我写的符有两道影子。朝西的是我，朝东的握笔姿势和我一模一样。",
+  "我给那孩子搭过脉。两次心跳间，隔着一夜的潮水。",
+  "我见过许多空盔甲，今夜头一回有人在甲里说冷。",
+  "穷奇喉咙里藏着许多声音。我听见最小的一个喊我过来。",
+  "我能把一息借给自己。守印司借的那一刻，问过谁呢？"
+];
+var reply = (label, answer, record) => ({ label, answer, record });
+function book(p) {
+  const m = p.counts;
+  const first = m.chime0 === 1 ? "你把灯放在了桥头。还记得它照见的那双小脚吗？" : m.chime0 === 2 ? "那天你把名字写在我手上。水洗了十回，我也没舍得擦干净。" : "头一回见你，我就想着，该留一笔记号。";
+  const shore = m.fate_ferry === 1 ? "靠岸那夜，抱住他的女人从不肯放手。那是他娘。" : m.fate_ferry === 2 ? "你给它取名归潮。我这才知道船有了名字，就能找见岸。" : "每年大潮我都系七条缆绳。有一条，从来没人来解。";
+  const scroll = [];
+  function leaf(name, site, scene, npc, art, line, detail, lines, options, gate = "") {
+    scroll.push({ name, site, scene, npc, art, line, detail, lines, options, gate });
+  }
+  leaf("第十三声", "桃溪村", "witness", 0, 78, "昨天你也来借过这口钟。", "一只刻着明日日期的旧药碗。碗沿的豁口正合你的拇指。", [
+    [-2, "村口的桃花落了两遍。头一遍沾上了衣襟，第二遍盖住了石碑。你拂开花瓣，读出了自己的名字。"],
+    [0, "我叫沈砚，修了半辈子的钟。昨夜数到第十二声，我亲手替你合上了眼。"],
+    [1, "别动。腕上这枚空印，只有巡晷人才有。奇怪，你的脉象……像有两个人在赶同一段路。"],
+    [-1, "第十三声响时，我在河上。有人拉我上船，问我还记不记得他的名字。"],
+    [0, "那船还会来。天亮之前，你想留下点什么？"]
+  ], [
+    reply("在桥头留灯", "灯芯湿透了，却亮了起来。桥板上一双赤脚印，朝你家的方向去了。", "桥头有灯"),
+    reply("把名字写给沈砚", "沈砚握紧了手。他摊开掌心时，你的名字后面多了半个陌生的字。", "掌心留名")
+  ]);
+  leaf("山中失声", "桃花涧", "spring", 1, 42, "听见没有？蝉鸣里漏了一拍。", "三枚兽牙上留有同样的铜屑。最深的一道牙印里，卡着半片日羽。", [
+    [-2, "焰狼扑来时，牙尖擦过你的脸，咬住了背后那缕极细的金线。山谷突然安静。"],
+    [1, "它们在咬钟声。每次日头晚升一刻，林子里就空一座巢。"],
+    [-1, m.fate_peach ? "我在倒流的溪水里收到过一封信。写信人叫我别让桃花再开一次。" : "树下明明有两个秋千。村里的人都说，白家只有一个孩子。"],
+    [1, "我记得给人扎过两条辫子。可这床被子上，为什么只绣了一个名字？"]
+  ]);
+  leaf("空印", "云津旧炉", "city", 2, 74, "这枚印，朝火看才读得清。", "烽铁遇热显出守印司旧令。征收一刻，换取九域一日晴明。", [
+    [2, "三十年前日轮裂开，海水爬上了昆仑。守印司挨家敲门，问谁愿借出一刻光阴。"],
+    [2, "我借了。那天炉火没灭，我也活到了现在。昨晚再翻账本，借字旁添了个“永”字。"],
+    [-1, oath[career(p)]],
+    [2, "空印记着本来会发生的事。穿好这件行头，去找云津的巡夜使。她听得见旧日子。"]
+  ]);
+  leaf("逆行的铃", "云津城", "city", 3, 78, "听钟的人都在城楼上。听人的，只有我。", "夜铃的名册每晚都少一行。掌灯人的指腹已被涂改的墨染成了黑色。", [
+    [3, "我从西门走到东门，倒着数灯。九十九，九十八……到了第七盏，灯里有人敲了三下。"],
+    [-2, "一阵小小的咳嗽。隔壁面摊的老板抬起头，又垂下眼去，把多盛的那碗汤倒回锅里。"],
+    [3, "渡灯社每晚替城里人点灯。有谁从世上消失，我们就留盏灯，免得他回来认不得门。"],
+    [-1, "我也听见了。那三声是从归羽台底下传来的。"]
+  ]);
+  leaf("守门兽的证词", "归羽台", "map", 3, 16, "撞柱时，留神听第三声。", "赤翎上的涡纹是一幅海图。海图下压着半张七人渡船的旧票。", [
+    [-2, "穷奇撞开日晷下的石匣。万千人声滚过山谷，像有人推开了整座城的窗户。"],
+    [3, "它守了三十年，每天撞这两根柱子。那是渡灯社的暗号，三下，报平安。"],
+    [-1, "翎上有七行字。我读出六个名字，第七行一碰就化成水。"],
+    [3, "去沧澜港，找个叫罗渡的船夫。告诉他，儿子每晚都在敲门。"]
+  ]);
+  leaf("第七根缆绳", "沧澜港", "port", 4, 71, "下雨也好，孩子上岸，脚印留得久些。", "七根缆绳中只有一根长满藤壶。它在海里多待了整整三十年。", [
+    [4, shore],
+    [5, "这张船票的纸是我做的。湿了会显字。你看，头六个字都在水面，第七个在水底。"],
+    [-1, "沈……砚？"],
+    [4, "那是当年的押船人。那天，他还穿着守印司的官袍。"]
+  ]);
+  leaf("潮眼之下", "悬潮宫", "tide", 5, 20, "潮水退到最低处，会露出一段楼梯。", "一片封潮的逆鳞。朝向日光，可以看见一座城被封在鳞纹里。", [
+    [-2, "逆鳞翘起。鳞下的街市还停在三十年前，一滴汤悬在孩子的下巴上。"],
+    [5, "东海的蛟龙把这座城压在潮眼底下。等外面的人想起他们，时间就能重新走动。"],
+    [4, "爹在这儿！阿满，抬头看看爹！"],
+    [-1, "阿满。原来那天拉我上船的人叫阿满。"],
+    [5, "潮眼只够送出一样东西。什么该先到岸？"]
+  ], [
+    reply("送出一册人名", "千家万户的灯一盏盏亮起。人们站在门口，轻声念起早已忘掉的乳名。", "人间名册"),
+    reply("送出封城的官印", "海市的拍卖槌头一回为一件零价的东西落下。九域的信使都拓走了这枚官印。", "封城实证")
+  ]);
+  leaf("星官的错账", "玉霄城", "summit", 6, 79, "星历上每道缺口，都有一个住址。", "霜麒麟守着被刮去的一行星历。纸背尚能读出“取用须问本主”。", [
+    [6, m.chime6 === 2 ? "印文里的日期比定罪书晚了七日。有人先写好罪名，才去找犯人。" : "把人名和星表叠起来看。天上缺了多少点灯火，人间就少了多少条街。"],
+    [7, "吹笛时要留一个孔，叫风出去。守印司把九域的出口都堵了。"],
+    [-1, "若把所有时辰放回去，日轮会怎样？"],
+    [6, "明儿太阳照常升起。再往后，谁也算不准。你若见到赤霄关都尉，问问她愿不愿等。"]
+  ]);
+  leaf("旗底家书", "赤霄关", "fort", 8, 73, "我让他们回家。军令追了三十年。", "一面缝了十七次的军旗。每一道针脚下都有归家的路。", [
+    [8, "关门一开，夜里的东西会涌进九域。我有八千兵马。我也有八千封没能寄出去的家书。"],
+    [9, m.fate_drum ? "你见过鼓边的老兵了？好，好。总算有人替咱们翻了最后一页。" : "我把衣裳都缝进这面旗里。哪天弟兄们回来，摸着针脚就知道怎么走。"],
+    [-1, "把烽灯给我。天亮前，让每座山上的守兽都听见一次家书。"],
+    [8, "要是做到了，就替我带句话。秦照雪，准他们归乡。"]
+  ]);
+  leaf("钟归人间", "桃溪村", "village", 0, 67, "这次的钟，我想和你一起敲。", "空印终于留下第一笔。那是一条河，两岸的灯火正好首尾相接。", [
+    [0, first],
+    [0, "当年押船，我偷放了一个孩子。偷来的那一刻耗尽，你在昨天死了。阿满把自己的今天还给了你。"],
+    [-1, "原来我是第一个上岸的人。"],
+    [-2, "烽灯逐一熄灭。妖兽在九域的山巅侧耳，等你把第一枚日羽放进钟里。"],
+    [0, "你想让谁先听见？"]
+  ], [
+    reply("先唤回家的人", "天迟了一刻才亮。面摊老板这次把那碗汤稳稳放在了儿子面前。", "渡灯同路人"),
+    reply("先守住破裂的天", "日轮走稳了。夜铃把每个尚未归来的人名刻进钟里，让一代代守钟人接着念。", "守印承诺人")
+  ]);
+  leaf("旗有来处", "封神古战场", "brokenflag", 9, 85, "饕餮最想吃的那面旗，一直是空白的。", "断旌原上的熔炉能将战报铸成铁。旗上每少一笔，便无人记得那一仗。", [
+    [9, "吞下军旗，饕餮就能借走一营人的年月。可白旗上半个字都没有，它为什么追得那么急？"],
+    [8, "我把明日的军令缝在夹层里了。明日，军营里只开伙，不点名。"],
+    [-2, "炉齿落进掌心。那一夜，八千副碗筷同时响了起来。"]
+  ], void 0, "mob15");
+  leaf("井边留盐", "山海妖域", "brine", 1, 86, "我从九个蛇头下，接到九滴不同的水。", "盐骨泽的双闸下埋着九口旧井。九域共用同一条暗河。", [
+    [1, "我认得这股药味。村里的井水失踪了三十年，原来一滴一滴都流到了这儿。"],
+    [-1, "相柳饮尽九井的水，替人间尝了三十年的毒。现在可以把闸打开了。"],
+    [-2, "盐粒里封着一声遥远的喷嚏。桃溪村的第二个秋千，轻轻动了一下。"]
+  ], void 0, "mob16");
+  leaf("无人掌舵", "幽冥地府", "ferry", 4, 87, "鬼王的名簿上，还差一个人的去处。", "倒渡津只渡有名的人。鬼王的影镰割断旧影，留给活人重写结局的机会。", [
+    [4, "阿满从前怕黑，每晚要我数着水声哄他睡。你听，摆渡的人换了，数到七还是会停一下。"],
+    [-2, "鬼王放下镰刀。名簿翻到沈砚那一页，纸上干干净净，背后却有一行凹痕。"],
+    [-1, "“所欠九域时辰，由押船人一人偿还。”这字是沈砚的。"],
+    [4, "手给我。你攥着桨，我攥着你。咱们回去接他。"]
+  ], void 0, "mob17");
+  leaf("第八个渡客", "九域交界", "witness", 0, 79, "船上多了一副碗筷。", "三处战场，三份证词。空印与逆鳞重合，渡船在此刻多出一条路。", [
+    [-2, "军旗立起做帆，九井的水托起船身，鬼灯点亮航路。沈砚站在对岸，开始一点点变得透明。"],
+    [-1, m.chime9 === 1 ? "那天桥上的人都回来了。今天换他们来接你。" : "那天你让我们守住天。如今轮到我们守住你。"],
+    [0, "一人还一城的债，有何不好？"],
+    [-1, "可你没问过我们。"],
+    [-2, "岸上每个人都抬起腕子。卖汤的、巡夜的、清晨要出海的，各自把愿意借的一息，写进了自己的掌心。"],
+    [0, "明早这钟，得晚敲一息了。"]
+  ], void 0, "witnesses");
+  return scroll;
+}
+var fields = ["mob15", "mob16", "mob17"];
+function accessLeaf(p, i) {
+  if (!Number.isInteger(i) || i < 0 || i > 13) return false;
+  if (i < 10) return i === 0 || !!p.counts["q" + i];
+  return !!p.counts.q9 && (i < 13 ? !!p.counts[fields[i - 10]] : fields.every((k) => p.counts[k] > 0));
+}
+function writeChoice(p, index, reply2) {
+  const i = int(index, 0, 13), options = book(p)[i].options;
+  check(!!options && accessLeaf(p, i), "尚未开启这段往事");
+  const v = int(reply2, 1, options.length), key = "chime" + i;
+  check(!p.counts[key], "选择已记录，可回看见闻");
+  p.counts[key] = v;
+  return { 卷次: i + 1, 选择: options[v - 1].record };
+}
+function afterword(p, i) {
+  const c = p.counts;
+  if (i === 0 && accessLeaf(p, 13)) return "这钟晚了一息，街坊们都来笑话我。我挨家赔了一碗热汤。你那碗还在锅里。";
+  if (i === 0 && c.chime0) return c.chime0 === 1 ? "桥头的灯我替你添了油。那双小脚印，昨儿又长大了一点。" : "你写的名字我还留着。等把所有人找齐，咱们再一起洗手。";
+  if ((i === 4 || i === 5) && c.chime6) return c.chime6 === 1 ? "你带上岸的名册已经抄了七份。最大的那份就贴在渡口。" : "那颗封城的印已经拓到第九域了。再没人能偷偷抹掉船票。";
+  if ((i === 3 || i === 8) && c.chime9) return c.chime9 === 1 ? "昨夜我见那家面摊灯还亮着。两个人把碗都舔干净了。" : "轮值表上又添了些新名字。天边有了第一线亮，我才知道，后头原来有人接班。";
+  return "";
+}
+
 // shared/legacy.ts
 var legacies = [
   { tag: "烽火留枪", path: "闯归羽台，赴赤霄关", conditions: [["clear0", 1, "通关归羽台"], ["visit4", 1, "抵达赤霄关"]], story: "关门内只剩一把枪。你接过它时，听到万千甲叶齐响。挑阵能迫使群兽转向自己，山河为同伴撑起护盾。" },
@@ -5714,94 +5942,6 @@ var waves = [
 ];
 var tick = 1 / 60;
 
-// shared/economy.ts
-function quest(name, goal2, field, need, gold, xp, items, story, kind = "主线") {
-  return { name, goal: goal2, field, need, prize: { gold, xp, items }, story, kind };
-}
-var quests = [
-  quest("桃溪启程", "进入游戏，领取村长的托付", "arrive", 1, 38, 25, { pot: 3 }, "沈砚的钟昨夜慢了一刻。他托你循着羽痕去村外看看。"),
-  quest("林间兽影", "累计击败 3 只妖兽", "kills", 3, 45, 65, { ore: 3, herb: 3 }, "兽群都在躲避同一种声音。找找它们身上有没有铜片。"),
-  quest("薄刃初开", "穿上一件新装备", "equip", 1, 45, 65, { seal: 2 }, "万宝楼收到了旧兵册，兵器上的纹路正是册中的失时印。"),
-  quest("听钟人", "前往云津城", "visit1", 1, 50, 90, { tonic: 1 }, "有人听见归羽台传来了失踪者的声音。"),
-  quest("日羽之囚", "通过归羽台一次", "clear0", 1, 120, 160, { feather: 1, seal: 2 }, "穷奇吐出赤翎。沈砚认出上面刻着东海的潮汐。"),
-  quest("往海之路", "到达沧澜港", "visit2", 1, 85, 110, { pot: 5 }, "港口的老水手把你的羽毛放进水里，它竟指向海底。"),
-  quest("逆流的刻度", "通过悬潮宫一次", "clear1", 1, 170, 230, { scale: 1, seal: 4 }, "蛟龙用一片逆鳞挡住了流逝的时辰。"),
-  quest("循星问道", "前往玉霄城", "visit3", 1, 100, 150, { ore: 8 }, "天上少了一颗星，正好对应着海图上的缺口。"),
-  quest("燃烽之约", "前往赤霄关", "visit4", 1, 110, 180, { seal: 4 }, "都尉把仅有的一盏烽灯交给你。"),
-  quest("古道封印", "击败任一野外首领", "world", 1, 180, 360, { [gkey(18, 2, 2, 0, true)]: 1 }, "那一刻失去的时光，终于化作破晓时传遍九城的钟声。"),
-  quest("匠心", "锻造或淬炼 1 次", "forge", 1, 45, 100, { ore: 4 }, "打铁声从炉膛传来，旧时兵器又有了温度。", "支线"),
-  quest("结伴同行", "与队友通关一次", "team", 1, 100, 160, { seal: 4 }, "你们的名字被一起刻在了铜碑上。", "支线"),
-  quest("三生有幸", "完成 3 次不同奇遇", "fates", 3, 125, 240, { scale: 1 }, "驿站收到一封写给三年前的你的信。", "支线"),
-  quest("险地寻宝", "完成一次险境或绝境", "hard", 1, 150, 300, { [gkey(10, 2, 0, 0, true)]: 1 }, "宝图的另一半藏在更危险的地方。", "支线"),
-  quest("野渡除妖", "今日击败 8 只妖兽", "dailyKills", 8, 60, 85, { pot: 3 }, "巡夜人终于可以安心换班了。", "日常"),
-  quest("镇守山海", "今日通关任意秘境", "dailyWin", 1, 100, 145, { seal: 2 }, "一枚信物正从远方寄来。", "日常")
-];
-var dayStamp = (t = Date.now()) => Math.floor((t + 288e5) / 864e5);
-function resetDay(p, day = dayStamp()) {
-  if (p.counts.day === day) return;
-  p.counts.day = day;
-  p.counts.dailyKills = 0;
-  p.counts.dailyWin = 0;
-  quests.forEach((q, i) => {
-    if (q.kind === "日常") delete p.counts["q" + i];
-  });
-}
-function status(p, i) {
-  const q = quests[i], v = p.counts[q.field] || 0, claimed = !!p.counts["q" + i], open = q.kind !== "主线" || i === 0 || !!p.counts["q" + (i - 1)];
-  return { v, claimed, open, ready: open && !claimed && v >= q.need };
-}
-var focusQuest = (p) => quests.findIndex((q, i) => q.kind === "主线" && !status(p, i).claimed);
-var stock = { pot: 5, herb: 3, ore: 7, tonic: 25, seal: 40, [gkey(2)]: 33, [gkey(5)]: 48, [gkey(14)]: 35 };
-var formatCost = (c) => Object.entries(c).map(([k, n]) => describe(k).name + "×" + n).join("  ");
-var recipes = [
-  { name: "炼制回春丹", output: "pot", n: 3, cost: { herb: 3, jade: 3 } },
-  { name: "炼制清心露", output: "tonic", n: 1, cost: { herb: 4, jade: 6 } },
-  { name: "铸造裂玉锋", output: gkey(1, 1), n: 1, cost: { ore: 5, jade: 25 } },
-  { name: "锻造断岳戒", output: gkey(10, 1), n: 1, cost: { ore: 4, jade: 28 } },
-  { name: "织造明心簪", output: gkey(3, 1), n: 1, cost: { herb: 4, ore: 2, jade: 18 } },
-  { name: "赤翎折风刃", output: gkey(0, 2, 3), n: 1, cost: { ore: 10, feather: 2, jade: 95 } },
-  { name: "鳞光白虹衣", output: gkey(5, 2, 5), n: 1, cost: { ore: 8, scale: 2, jade: 110 } },
-  { name: "龙吟引雷印", output: gkey(19, 3, 7), n: 1, cost: { ore: 20, scale: 5, feather: 4, jade: 340 } },
-  { name: "龙血饮血戒", output: gkey(11, 3, 6), n: 1, cost: { ore: 18, scale: 4, feather: 5, jade: 320 } },
-  { name: "凤舞净世莲", output: gkey(18, 3, 2), n: 1, cost: { herb: 50, scale: 4, feather: 5, jade: 300 } },
-  { name: "百炼归戈铠", output: gkey(4, 4, 5), n: 1, cost: { tooth: 10, ore: 28, feather: 5, jade: 580 } },
-  { name: "碧海泽鳞履", output: gkey(14, 4, 6), n: 1, cost: { venom: 10, ore: 25, scale: 5, jade: 580 } },
-  { name: "幽河渡夜符", output: gkey(16, 4, 2), n: 1, cost: { wick: 9, ore: 30, seal: 15, jade: 680 } }
-];
-var setRecipes = Array.from({ length: 20 }, (_, id) => {
-  const group3 = setIndex[id];
-  const i = recipes.findIndex((r) => {
-    const t = describe(r.output);
-    return t.q === 2 && t.gear?.id === id;
-  });
-  if (i >= 0) return i;
-  const output = gkey(id, 2, [5, 3, 2, 7][group3]), name = regalia[group3].name.slice(0, 2) + " · " + describe(output).name;
-  const cost = { ore: 8 + id % 3 * 2, jade: 95 + id % 3 * 10 };
-  cost[group3 === 0 || group3 === 1 ? "feather" : "scale"] = 2;
-  return recipes.push({ name, output, n: 1, cost }) - 1;
-});
-function upgradeCost(k) {
-  const t = describe(k), n = t.upgrade + 1;
-  const cost = { ore: n * 2, jade: 12 * n * (t.q + 1) };
-  if (n >= 4) cost[n === 4 ? "feather" : "scale"] = n - 3;
-  return cost;
-}
-function packCost(n) {
-  return { ore: 6 + 4 * n, jade: 90 + 80 * n };
-}
-function skillCost(n) {
-  return { seal: 1 + n, jade: 20 + 15 * n };
-}
-function breakReq(r) {
-  int(r, 0, 7);
-  const kills = [6, 16, 30, 50, 80, 120, 175, 250][r], wins = [0, 1, 2, 4, 6, 9, 13, 18][r];
-  const cost = { jade: (r + 1) * 45, seal: r + 1 };
-  if (r >= 1) cost.feather = r;
-  if (r >= 2) cost.scale = r - 1;
-  const zone = r >= 4 ? 1 : 0;
-  return { name: realms[r + 1], kills, wins, cost, zone };
-}
-
 // server/economy.ts
 function pay(p, cost) {
   for (const [k, n] of Object.entries(cost)) {
@@ -5833,6 +5973,7 @@ function preferences(p, v) {
   p.prefs = { ...p.prefs, ...v };
 }
 var actions = {
+  chime: "铭记往事",
   autoWear: "一键换装",
   equip: "穿戴",
   unequip: "卸下",
@@ -5955,6 +6096,8 @@ function change(s, id, op, a, d) {
         p.stretch++;
         return { 格数: pack(p).capacity };
       }
+      case "chime":
+        return writeChoice(p, d.i, d.choice);
       case "claim": {
         const i = int(d.i, 0, quests.length - 1), q = quests[i];
         check(status(p, i).ready, "当前任务未完成或已领取");
@@ -6198,12 +6341,12 @@ var provinces = [
     damage: 1.13
   }
 ];
-var fields = provinces.map((v) => terrain(v.obstacles));
+var fields2 = provinces.map((v) => terrain(v.obstacles));
 var riftFields = rifts.map((v) => terrain(v.obstacles, v.bounds));
 var lists = terrain([]);
 var openLand = (mode) => mode === "field" || mode === "hunt";
 function layout(mode, zone) {
-  return mode === "rift" ? riftFields[zone] : openLand(mode) ? fields[zone] : mode === "duel" ? lists : standard;
+  return mode === "rift" ? riftFields[zone] : openLand(mode) ? fields2[zone] : mode === "duel" ? lists : standard;
 }
 var tileKey = (zone, n) => "gather" + zone + "_" + n;
 var perTown = (loc) => "grant" + loc;
@@ -6389,7 +6532,7 @@ function localLine(p, i, topic = "hello", ask = "") {
     case "main":
       return quest2 < 0 ? "这一路的钟声，你都找齐了。没去过的地方，看看山海图。" : quests[quest2].story + "「" + quests[quest2].name + "」" + (status(p, quest2).ready ? "已办妥，到任务里领取报酬吧。" : "要做的是" + quests[quest2].goal + "。");
     case "story":
-      return npc.story;
+      return afterword(p, i) || npc.story;
     case "boss":
       return region.name + "的" + boss.name + "，最难躲的是" + boss.style + "。" + boss.reply + " 能拿到" + formatCost({ [boss.mat]: 1 }) + "。";
     case "tale":

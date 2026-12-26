@@ -150,6 +150,7 @@ function packet(f:BattleFrame){
 function gesture(e:Hand){
  void start()
  const q=rawPoint(e.x,e.y),a=find(q.x,q.y)
+ if(a&&['听钟声','九域长卷','回看剧情','翻开长卷'].includes(a.name))play('knell',.39,1.24)
  if(a&&!['摇杆','地面'].includes(a.name)&&(!s.frame||s.page||s.frame.outcome))play('tap',.25,.95+.09*Math.random())
 }
 export function audio(){
